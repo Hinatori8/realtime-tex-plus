@@ -7,7 +7,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSyn
 import * as path from 'path';
 import type { PdfExportedEvent, RtexEvent } from './protocol';
 import { inputsOf } from './inputFiles';
-import { bibliographyFailed, EXIT, LOCKED, type Result } from './pdfJobs';
+import { bibliographyFailed, EXIT, LOCKED, NAMES, namesFail, type Result } from './pdfJobs';
 import type { LastBuild } from './pdfState';
 import { flaws, parseLog } from './texLog';
 import { RtexProcess } from './rtexProcess';
@@ -104,7 +104,7 @@ async function main(): Promise<number> {
     // an engine that ends by itself says why; else the log of LaTeX does
     if (!ev?.path) return finish('failed', ended ? said.slice(0, 5).join('\n') || 'The engine ended without a message.' : undefined);
     if (!(await place(made, out))) return finish('failed', LOCKED);
-    if (bibliographyFailed(read(`${name}.log`), read(`${name}.blg`))) return finish('bibliography');
+    if (bibliographyFailed(read(`${name}.log`), read(`${name}.blg`))) return finish('bibliography', namesFail(process.platform, [projectRoot, name, buildDir], read(`${name}.blg`)) ? NAMES : undefined);
     return finish(ev.converged ? 'ok' : 'problems');
   } finally {
     await proc.stop(1000);

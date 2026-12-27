@@ -80,6 +80,15 @@ export function bibliographyFailed(texLog: string, blg: string): boolean {
   return /Please \(re\)run (?:Biber|BibTeX) on the file/.test(texLog) || /^\[\d+\] \S+ ERROR - /m.test(blg) || /^I couldn't open database file/m.test(blg);
 }
 
+/** Reason of a failed bibliography: Biber could not open a file because of its name. */
+export const NAMES = 'names';
+
+/** Biber on Windows opens only names made of the characters of the system's code page: Japanese
+ * ones with Japanese as the system language, not with English. It then ends before its log. */
+export function namesFail(platform: string, paths: readonly string[], blg: string): boolean {
+  return platform === 'win32' && !blg && paths.some((p) => /[^\x00-\x7f]/.test(p));
+}
+
 /** With errors in the text, wait longer: it is probably half typed. Errors that stay do not keep
  * the PDF old for ever. */
 const ERRORS_IDLE_MS = 60_000;

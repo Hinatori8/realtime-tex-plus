@@ -10,19 +10,21 @@ by Henry Yang**, who also makes the engine underneath,
 [realtime-tex (rtex)](https://github.com/HenryXiaoYang/realtime-tex). The live preview is his work.
 Please report problems of this fork [here](https://github.com/Hinatori8/realtime-tex-plus/issues), not to him.
 
-![Typing in the editor; the preview follows every keystroke](docs/demo.gif)
-
-*(recording from the original project)*
+![Typing on the left; the typeset page on the right follows every keystroke](docs/typing.gif)
 
 ## What this fork adds
 
 - **Check Before Handing In** makes the PDF again and lists ??, missing characters, forgotten notes, lines in the margin and a failed bibliography.
 - **The PDF file stays current**: built in the background while you write (Biber included) and when the preview closes. The status bar says whether it shows the current text.
 - **Edit Matrix as a Table**, with paste from a spreadsheet or MATLAB.
-- **Half-typed commands do not flash errors**; edited files are saved by themselves; LaTeX Workshop's auto build pauses while the preview runs and comes back afterwards.
+- **Errors are marked at the command they are about**, and half-typed commands do not flash them; edited files are saved by themselves; LaTeX Workshop's auto build pauses while the preview runs and comes back afterwards.
 - **Japanese interface.** It is the default: set `realtimeTex.language` to `en` (or `auto`) and reload the window for English.
 
-![The check, in Japanese](docs/check.png)
+![The check: a reference that prints as ??, and a TODO left in the text, each with its line](docs/check.png)
+
+![A matrix as a table below; the source and the preview follow](docs/matrix.png)
+
+*(Screenshots in Japanese; the interface is also in English.)*
 
 ## Install
 
@@ -39,7 +41,8 @@ then run **Extensions: Install from VSIX…** in VS Code. Uninstall the original
 | **LuaLaTeX** | **TeX Live 2026 or newer.** Linux distributions often ship an older one; the extension can install a minimal TeX Live 2026 of its own (about 1 GB, no admin rights). |
 | **Engine** | rtex, downloaded by **Install rtex** from its author's releases and checked against their SHA-256. |
 
-pLaTeX and upLaTeX documents are not supported.
+pLaTeX and upLaTeX documents are not supported. On Windows, Biber opens only file and folder names made of the
+characters of the system's language; use letters and digits if the bibliography fails.
 
 ## Using the preview
 

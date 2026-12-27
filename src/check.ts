@@ -1,5 +1,5 @@
 // The checks before handing a document in. Pure module.
-import { LOCKED } from './pdfJobs';
+import { LOCKED, NAMES } from './pdfJobs';
 import type { PdfState } from './pdfState';
 import type { Source } from './sources';
 import type { LogReport } from './texLog';
@@ -35,7 +35,7 @@ export function check(q: { state: PdfState; log: LogReport; sources: readonly So
   else if (q.state === 'other' || (log.pages === undefined && q.state !== 'missing' && q.state !== 'stale')) add('stop', tr('The PDF could not be checked'), tr('Another tool wrote it in the meantime. Check again.'));
   if (q.state === 'missing') add('stop', tr('There is no PDF yet'), tr('LaTeX did not produce a PDF. Fix the errors in the Problems panel first.'));
   if (q.state === 'stale') add('stop', tr('The PDF is older than the text'), tr('It could not be brought up to date. Fix the errors in the Problems panel first.'));
-  if (q.state === 'bibliography') add('stop', tr('The bibliography is not up to date'), tr('Biber or BibTeX failed. Check the .bib file.'));
+  if (q.state === 'bibliography') add('stop', tr('The bibliography is not up to date'), q.reason === NAMES ? tr('Biber could not open the document, probably because of its name. Move it to a folder and a file name of letters and digits only.') : tr('Biber or BibTeX failed. Check the .bib file.'));
   if (log.errors.length) {
     add('stop', tr('LaTeX reported {0} error(s)', log.errors.length), [...new Set(log.errors.map((e) => e.message))].slice(0, 5).join('\n'));
   }

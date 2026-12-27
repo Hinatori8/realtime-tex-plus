@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { test } from 'node:test';
-import { bibliographyFailed, due, type Job, PdfJobs } from '../src/pdfJobs';
+import { bibliographyFailed, due, namesFail, type Job, PdfJobs } from '../src/pdfJobs';
 
 const node = (code: string) => (): ChildProcess => spawn(process.execPath, ['-e', code], { stdio: 'ignore', detached: true });
 const job = {} as Job;
+
+test('names Biber cannot open', () => {
+  assert.equal(namesFail('win32', ['C:\\Users\\a\\課題', 'main'], ''), true);
+  assert.equal(namesFail('win32', ['C:\\Users\\a\\課題', 'main'], '[0] Config.pm:1> INFO - This is Biber'), false, 'it ran');
+  assert.equal(namesFail('win32', ['C:\\Users\\a b', 'main'], ''), false);
+  assert.equal(namesFail('darwin', ['/課題', 'main'], ''), false);
+});
 
 test('exit codes become results', async () => {
   assert.equal(await new PdfJobs(node('process.exit(0)')).run(job), 'ok');
