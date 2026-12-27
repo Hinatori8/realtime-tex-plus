@@ -2,6 +2,7 @@
 // type, a dotted one beside the parts that wait for the full compile.
 import * as vscode from 'vscode';
 import { ShadowText } from './edits';
+import { tr } from './i18n';
 import { LiveState, trimRange } from './liveMarks';
 import type { Span } from './protocol';
 import { explainReasons } from './status';
@@ -76,7 +77,7 @@ export class LiveGutter implements vscode.Disposable {
         if (!r) continue;
         const range = new vscode.Range(doc.positionAt(r[0]), doc.positionAt(r[1]));
         if (m.kind === 'live') live.push({ range });
-        else full.push({ range, hoverMessage: m.reasons ? new vscode.MarkdownString(`**Realtime TeX:** this part updates with the full compile, not live: ${explainReasons(m.reasons)}.`) : undefined });
+        else full.push({ range, hoverMessage: m.reasons ? new vscode.MarkdownString(tr('**Realtime TeX:** this part updates with the full compile, not live: {0}.', explainReasons(m.reasons))) : undefined });
       }
       ed.setDecorations(this.live, live);
       ed.setDecorations(this.full, full);

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { setLang } from './i18n';
 
 export const SECTION = 'realtimeTex';
 
@@ -216,3 +217,17 @@ export function debugDir(ctx: vscode.ExtensionContext): string | undefined {
   const configured = expandHome(cfg().get<string>('debug.directory', '').trim());
   return configured || path.join(ctx.globalStorageUri.fsPath, 'debug');
 }
+
+/** How long typing must pause before an error of a live compile is shown, in milliseconds. */
+export function errorDelayMs(scope?: vscode.Uri): number {
+  return cfg(scope).get<number>('editor.errorDelay', 500);
+}
+
+/** Set the language of the extension's texts from the setting. */
+export function applyLanguage(): void {
+  const l = cfg().get<string>('language', 'ja');
+  setLang(l === 'ja' || (l === 'auto' && vscode.env.language.toLowerCase().startsWith('ja')) ? 'ja' : 'en');
+}
+
+/** The keys that open the preview, as this system writes them. */
+export const previewKey = (): string => (process.platform === 'darwin' ? '⌥⌘V' : 'Ctrl+Alt+V');

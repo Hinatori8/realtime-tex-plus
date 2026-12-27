@@ -13,6 +13,7 @@ import { pdfContentBox } from '../../webview/links';
 import { pdfWords } from '../../webview/pdfText';
 import type { PreviewModel } from '../../webview/model';
 import type { HostToWebview, PdfWord } from '../../src/messages';
+import { handIn } from './handIn';
 import { clickEveryWord, stressDoc } from './stress';
 import { runTask, sq } from '../../src/setup';
 
@@ -84,15 +85,34 @@ export async function run(): Promise<void> {
   try {
     await steps();
   } catch (e) {
-    const s = vscode.extensions.getExtension<Api>('henryxiaoyang.realtime-tex')?.exports.session();
+    const s = vscode.extensions.getExtension<Api>('hinatori8.realtime-tex-plus')?.exports.session();
     console.log('[e2e] status at failure:', JSON.stringify(s?.status));
     await screenshot('failure.png');
     throw e;
   }
 }
 
+/** Install rtex: download the latest release for this machine (what the command does,
+ * into a scratch storage folder), and use it. Returns the undo. */
+async function useRelease(step: (s: string) => void): Promise<() => Thenable<void>> {
+  const state = new Map<string, unknown>();
+  const fakeCtx = {
+    globalStorageUri: vscode.Uri.file(mkdtempSync(path.join(os.tmpdir(), 'rtex storage '))),
+    globalState: { get: (k: string) => state.get(k), update: async (k: string, v: unknown) => void state.set(k, v) },
+  } as unknown as vscode.ExtensionContext;
+  const progress: string[] = [];
+  const res = await installRelease(fakeCtx, { report: (p) => void (p.message && progress.push(p.message)) });
+  if (!res.ok) throw new Error(`installing the release failed: ${res.error}`);
+  if (installedRelease(fakeCtx) !== res.tag || activeManaged(fakeCtx) !== 'release') throw new Error('the release is not the active rtex');
+  step(`downloaded and verified ${res.version} (${res.tag})`);
+  const cfg = vscode.workspace.getConfiguration('realtimeTex');
+  const builtServer = cfg.get<string>('serverPath');
+  await cfg.update('serverPath', releaseBinary(fakeCtx, res.tag), vscode.ConfigurationTarget.Global);
+  return () => cfg.update('serverPath', builtServer, vscode.ConfigurationTarget.Global);
+}
+
 async function steps(): Promise<void> {
-  const ext = vscode.extensions.getExtension<Api>('henryxiaoyang.realtime-tex')!;
+  const ext = vscode.extensions.getExtension<Api>('hinatori8.realtime-tex-plus')!;
   const api = await ext.activate();
   const folder = vscode.workspace.workspaceFolders![0].uri.fsPath;
   const steps: string[] = [];
@@ -104,6 +124,12 @@ async function steps(): Promise<void> {
   // a clean window for the screenshots
   for (const c of ['workbench.action.closeAuxiliaryBar', 'workbench.action.closeSidebar', 'workbench.action.closePanel']) {
     await vscode.commands.executeCommand(c).then(undefined, () => undefined);
+  }
+
+  if (process.env.RTEX_E2E_ONLY === 'hand-in') {
+    await useRelease(step);
+    await handIn(api, folder, step, waitFor);
+    return console.log(`[e2e] all ${steps.length} steps passed`);
   }
 
   // 1. open an included file and the preview: the main file is found through \input
@@ -496,21 +522,8 @@ ${eq('&=')}^2 \\
   if (got !== "it's ok nested") throw new Error(`the task wrote ${got}`);
   step(`setup task ran in ${process.platform === 'win32' ? 'Git Bash' : 'bash'}`);
 
-  // 11. Install rtex: download the latest release for this machine (what the command does,
-  // into a scratch storage folder), then run the live preview on the downloaded engine
-  const state = new Map<string, unknown>();
-  const fakeCtx = {
-    globalStorageUri: vscode.Uri.file(mkdtempSync(path.join(os.tmpdir(), 'rtex storage '))),
-    globalState: { get: (k: string) => state.get(k), update: async (k: string, v: unknown) => void state.set(k, v) },
-  } as unknown as vscode.ExtensionContext;
-  const progress: string[] = [];
-  const res = await installRelease(fakeCtx, { report: (p) => void (p.message && progress.push(p.message)) });
-  if (!res.ok) throw new Error(`installing the release failed: ${res.error}`);
-  if (installedRelease(fakeCtx) !== res.tag || activeManaged(fakeCtx) !== 'release') throw new Error('the release is not the active rtex');
-  step(`downloaded and verified ${res.version} (${res.tag})`);
-  const cfg = vscode.workspace.getConfiguration('realtimeTex');
-  const builtServer = cfg.get<string>('serverPath');
-  await cfg.update('serverPath', releaseBinary(fakeCtx, res.tag), vscode.ConfigurationTarget.Global);
+  // 11. the live preview on the downloaded engine
+  const undo = await useRelease(step);
   try {
     await vscode.window.showTextDocument(main, vscode.ViewColumn.One);
     await vscode.commands.executeCommand('realtimeTex.openPreview');
@@ -521,8 +534,11 @@ ${eq('&=')}^2 \\
     await insertAfter(main, 'A second paragraph refers', ' quickly');
     await waitFor('a fast update from the downloaded rtex', () => sr.status.lastFastMs !== undefined, 30000);
     step(`downloaded rtex typesets live (${sr.status.lastFastMs!.toFixed(2)} ms)`);
+    api.panel()!.panel.dispose();
+    // 12. handing in, with the engine users have
+    await handIn(api, folder, step, waitFor);
   } finally {
-    await cfg.update('serverPath', builtServer, vscode.ConfigurationTarget.Global);
+    await undo();
   }
   console.log(`[e2e] all ${steps.length} steps passed`);
 }

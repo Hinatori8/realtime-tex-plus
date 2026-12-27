@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased
+This is the changelog of Realtime TeX Plus, an unofficial fork. Versions 0.0.x are those of the
+original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin).
+
+## 0.1.0
+
+First release of the fork, from Realtime TeX 0.0.7 and the changes after it.
+
+- **Check Before Handing In** (click the PDF state in the preview or the status bar): brings the PDF up to date and lists what a reader would see as a mistake, with a click to each place: ??, missing characters, notes left behind (`realtimeTex.check.words`), lines in the margin, a failed bibliography. It copies the PDF under the name to hand in and says later when that copy is old.
+- **Edit Matrix as a Table** (Ctrl+Alt+M, Cmd+Alt+M): cells, rows and columns, brackets, transpose, paste from a spreadsheet or MATLAB; the source and the live preview follow as you type, and unfinished cells are held back.
+- Errors are marked at the command they are about instead of the whole line, with a short explanation in Japanese.
+- Japanese texts (`realtimeTex.language`), larger buttons, and a toolbar that keeps the engine's and the PDF's state in view in narrow panels.
+- The PDF file is kept current: it is built in the background once typing pauses for 20 s (`realtimeTex.pdf.delay`), at least every 5 minutes (`realtimeTex.pdf.interval`), and always when the preview ends or its window closes (`realtimeTex.pdf.onClose`), in a process of its own so the live preview does not wait. The status bar and the preview say whether the PDF file shows the current text.
+- While the live preview runs, LaTeX Workshop's auto build is off and comes back when the preview closes (`realtimeTex.pauseLatexWorkshop`), and edited files are saved 3 s after typing stops (`realtimeTex.autoSaveDelay`).
+- A half-typed command (`\frac{`) no longer flashes errors in the Problems panel and the status bar on every key: errors of live edits are shown once typing pauses for `realtimeTex.editor.errorDelay` (500 ms), and disappear at once when fixed.
+- Windows: a PDF that another program (Acrobat) has open no longer breaks the build; the check says so. Linux: copies go to the downloads folder under its own name (`ダウンロード`). WSL and SSH: files are shown in VS Code instead of the system's programs.
+- Says so when the original Realtime TeX is installed too, instead of failing on the commands both have.
+
+## Realtime TeX after 0.0.7
 
 - Sharper text in the preview: OpenType and TrueType glyphs are drawn by the browser's own text renderer at their on-screen size (still at the glyphs and positions TeX chose), and each page's canvas matches the device pixels it is shown on, so it is no longer stretched by a pixel at fractional display scales. Thanks to @yimchn (#49).
 - Pages drawn from the PDF (TikZ, todonotes and other content the live renderer cannot draw) no longer stay "approximate" until Recompile after the preview starts a session: closing one PDF no longer shuts down the PDF reader that the next PDF needs. Thanks to @Steve-Li-1998 (#52).

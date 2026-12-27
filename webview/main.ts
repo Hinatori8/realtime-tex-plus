@@ -14,6 +14,7 @@ import {
 import { cachedPictureMoves, PreviewModel, Rect } from './model';
 import { anchorPosition, BackMouseHandler, captureAnchor, clampScroll, NavigationHistory, scrollChanged } from './navigation';
 import { initPdfWorker, openPdf, PdfDoc, pdfPageWords, rasterizePdfImage, renderPdfPage } from './pdf';
+import { type Lang, setLang, tr } from '../src/i18n';
 import { FontStore, ImageStore, inexactReason, Mat, Painter } from './render';
 
 interface VsCodeApi {
@@ -28,6 +29,8 @@ interface SavedState {
   main?: string;
 }
 interface Boot {
+  lang: Lang;
+  mac: boolean;
   workerUrl: string;
   zoom: string;
   follow: boolean;
@@ -38,6 +41,9 @@ declare function acquireVsCodeApi(): VsCodeApi;
 const vscode = acquireVsCodeApi();
 const boot: Boot = JSON.parse(document.getElementById('rtex-boot')!.textContent!);
 void initPdfWorker(boot.workerUrl);
+setLang(boot.lang);
+const MOD = boot.mac ? '⌘' : 'Ctrl+';
+const JUMP = boot.mac ? '⌥⌘J' : 'Ctrl+Alt+J';
 
 const model = new PreviewModel();
 const fonts = new FontStore();
@@ -58,8 +64,6 @@ const pagePdfSerial = new Map<number, number>();
 const ICONS = {
   refresh:
     '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M12.6 1.5v3.4H9.2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
-  export:
-    '<svg viewBox="0 0 16 16"><path d="M8 1.5v8.5M4.5 6.8 8 10.3l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2.5 11v3h11v-3" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
   minus: '<svg viewBox="0 0 16 16"><path d="M3 8h10" stroke="currentColor" stroke-width="1.5"/></svg>',
   plus: '<svg viewBox="0 0 16 16"><path d="M3 8h10M8 3v10" stroke="currentColor" stroke-width="1.5"/></svg>',
   fit: '<svg viewBox="0 0 16 16"><path d="M1.5 8h13M4 5.5 1.5 8 4 10.5M12 5.5 14.5 8 12 10.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
@@ -68,22 +72,25 @@ const ICONS = {
   close: '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5"/></svg>',
 };
 
+const attr = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+/** A button with its label, and what it does in the tooltip. */
+const btn = (id: string, cls: string, tip: string, inner: string, more = '') => `<button id="${id}" class="${cls}" title="${attr(tip)}" aria-label="${attr(tip)}" ${more}>${inner}</button>`;
 document.body.innerHTML = `
-<header class="toolbar" role="toolbar" aria-label="Preview toolbar">
+<header class="toolbar" role="toolbar" aria-label="Realtime TeX">
   <button id="pill" class="pill idle" title="" hidden></button>
-  <span id="pageNo" class="page-no" title="Current page"></span>
+  <button id="pdf" class="pill pdf" title="" hidden></button>
+  <span id="pageNo" class="page-no" title="${attr(tr('Current page'))}"></span>
   <span class="spacer"></span>
-  <div class="group" role="group" aria-label="Zoom">
-    <button id="zoomOut" class="icon" title="Zoom out (Ctrl+−)" aria-label="Zoom out">${ICONS.minus}</button>
-    <button id="zoomLabel" class="zoom-label" title="Reset zoom to 100 % (Ctrl+0)">100 %</button>
-    <button id="zoomIn" class="icon" title="Zoom in (Ctrl+=)" aria-label="Zoom in">${ICONS.plus}</button>
-    <button id="fit" class="labeled" title="Fit the page width to the panel">${ICONS.fit}<span>Fit width</span></button>
+  <div class="group" role="group">
+    ${btn('zoomOut', 'icon', tr('Zoom out ({0})', `${MOD}−`), ICONS.minus)}
+    ${btn('zoomLabel', 'zoom-label', tr('Reset zoom to 100 % ({0})', `${MOD}0`), '100 %')}
+    ${btn('zoomIn', 'icon', tr('Zoom in ({0})', `${MOD}+`), ICONS.plus)}
+    ${btn('fit', 'labeled', tr('Fit the page width to the panel'), `${ICONS.fit}<span>${tr('Fit width')}</span>`)}
   </div>
-  <button id="follow" class="labeled toggle" aria-pressed="false" title="Scroll the preview to the paragraph you are editing">${ICONS.follow}<span>Follow cursor</span></button>
-  <button id="recompile" class="labeled" title="Recompile the whole document now (references, page breaks, bibliography)">${ICONS.refresh}<span>Recompile</span></button>
-  <button id="export" class="labeled primary" title="Export a PDF of the document (Ctrl+Alt+E)">${ICONS.export}<span>Export PDF</span></button>
+  ${btn('follow', 'labeled toggle', tr('Scroll the preview to the paragraph you are editing'), `${ICONS.follow}<span>${tr('Follow cursor')}</span>`, 'aria-pressed="false"')}
+  ${btn('recompile', 'labeled', tr('Recompile the whole document now (references, page breaks, bibliography)'), `${ICONS.refresh}<span>${tr('Recompile')}</span>`)}
 </header>
-<div id="banner" class="banner" hidden><span class="text"></span><span class="actions"></span><button class="icon close" title="Dismiss" aria-label="Dismiss">${ICONS.close}</button></div>
+<div id="banner" class="banner" hidden><span class="text"></span><span class="actions"></span><button class="icon close" title="${tr('Dismiss')}" aria-label="${tr('Dismiss')}">${ICONS.close}</button></div>
 <main id="viewport" tabindex="0" aria-label="Document pages"><div id="pages"></div></main>
 <section id="screen" class="screen" hidden>
   <div class="card">
@@ -101,6 +108,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const viewport = $<HTMLElement>('viewport');
 const pagesEl = $<HTMLElement>('pages');
 const pill = $<HTMLButtonElement>('pill');
+const pdfBtn = $<HTMLButtonElement>('pdf');
 const pageNo = $<HTMLElement>('pageNo');
 const zoomLabel = $<HTMLButtonElement>('zoomLabel');
 const followBtn = $<HTMLButtonElement>('follow');
@@ -122,10 +130,11 @@ const linkOverlay = new LinkOverlay(
 // Toolbar: drop button labels, then secondary items, when the panel is too narrow for one row
 const toolbar = document.querySelector<HTMLElement>('.toolbar')!;
 function fitToolbar(): void {
-  toolbar.classList.remove('compact', 'tiny');
-  const oneRow = () => toolbar.scrollHeight <= 44;
+  toolbar.classList.remove('compact', 'tiny', 'mini');
+  const oneRow = () => toolbar.scrollHeight <= 48;
   if (!oneRow()) toolbar.classList.add('compact');
   if (!oneRow()) toolbar.classList.add('tiny');
+  if (!oneRow()) toolbar.classList.add('mini');
   document.documentElement.style.setProperty('--toolbar-h', `${toolbar.offsetHeight}px`);
 }
 // labels (zoom, page number) change width as well: refit whenever the toolbar resizes; the
@@ -542,12 +551,12 @@ async function renderPage(n: number): Promise<void> {
   const badge = el.querySelector<HTMLElement>('.badge')!;
   if (usePdf && !pdfFailed) {
     badge.hidden = false;
-    badge.textContent = 'from PDF';
-    badge.title = `This page is shown from the last full compile because it ${reason}. Edits on it appear after the next full compile (a second or two).`;
+    badge.textContent = tr('from PDF');
+    badge.title = tr('This page is shown from the last full compile. Edits on it appear after the next full compile (a second or two).');
   } else if (reason && reason !== 'fonts are loading' && reason !== 'images are loading') {
     badge.hidden = false;
-    badge.textContent = 'approximate';
-    badge.title = `Parts of this page are approximated: ${reason}.`;
+    badge.textContent = tr('approximate');
+    badge.title = tr('Parts of this page are approximated: {0}.', reason);
   } else {
     badge.hidden = true;
   }
@@ -640,7 +649,7 @@ function updatePageNo(): void {
   for (let i = 0; i < els.length; i++) {
     if (els[i].offsetTop <= mid) cur = i + 1;
   }
-  pageNo.textContent = `Page ${cur} of ${model.pagesTotal}`;
+  pageNo.textContent = tr('Page {0} of {1}', cur, model.pagesTotal);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -683,7 +692,7 @@ function showScreen(m: Extract<HostToWebview, { type: 'screen' }>): void {
   setHasDocument(false);
   screen.dataset.kind = m.screen;
   screen.querySelector('.spinner')!.toggleAttribute('hidden', !(m.screen === 'starting' || m.screen === 'compiling'));
-  screen.querySelector('.title')!.textContent = m.title ?? SCREEN_DEFAULT_TITLES[m.screen];
+  screen.querySelector('.title')!.textContent = m.title ?? tr(SCREEN_DEFAULT_TITLES[m.screen]);
   screen.querySelector('.message')!.textContent = m.message ?? '';
   const detail = screen.querySelector<HTMLElement>('.detail')!;
   detail.hidden = !m.detail;
@@ -850,10 +859,10 @@ $('fit').addEventListener('click', () => setZoom('fitWidth'));
 followBtn.addEventListener('click', () => {
   setFollowUi(!follow);
   post({ type: 'setFollow', value: follow });
-  showToast(follow ? 'The preview now follows your cursor.' : 'The preview no longer follows your cursor. Press Ctrl+Alt+J to jump there on demand.', 3500);
+  showToast(follow ? tr('The preview now follows your cursor.') : tr('The preview no longer follows your cursor. Press {0} to jump there on demand.', JUMP), 3500);
 });
 $('recompile').addEventListener('click', () => runCommand('realtimeTex.recompile'));
-$('export').addEventListener('click', () => runCommand('realtimeTex.exportPdf'));
+pdfBtn.addEventListener('click', () => runCommand('realtimeTex.check', [vscode.getState()?.main]));
 
 window.addEventListener('keydown', (e) => {
   if (!(e.ctrlKey || e.metaKey)) return;
@@ -979,6 +988,13 @@ window.addEventListener('message', (ev: MessageEvent<HostToWebview>) => {
       break;
     case 'config':
       applyConfig(m);
+      break;
+    case 'pdf':
+      pdfBtn.hidden = false;
+      pdfBtn.textContent = m.text;
+      pdfBtn.className = `pill pdf ${m.tone}`;
+      pdfBtn.title = m.tooltip;
+      fitToolbar();
       break;
     case 'hint':
       showToast(m.text, 9000);

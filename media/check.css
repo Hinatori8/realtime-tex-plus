@@ -1,0 +1,109 @@
+body {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--tone);
+  border-left-width: 6px;
+  background: var(--vscode-editorWidget-background);
+}
+:root { --good: #2ea043; }
+.vscode-light { --good: #1a7f37; }
+.head.ready { --tone: var(--good); }
+.head.look { --tone: var(--vscode-editorWarning-foreground, #cca700); }
+.head.stop { --tone: var(--vscode-editorError-foreground, #f14c4c); }
+.head.busy { --tone: var(--vscode-progressBar-background, #0e70c0); }
+h1 { margin: 0; font-size: 1.45em; line-height: 1.35; }
+.head p { margin: 4px 0 0; }
+.mark {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--tone);
+  border-radius: 50%;
+  color: var(--tone);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 34px;
+  text-align: center;
+}
+.spin {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid rgba(128, 128, 128, 0.3);
+  border-top-color: var(--tone);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 20px; }
+button {
+  font: inherit;
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 4px;
+  padding: 6px 14px;
+  min-height: 34px;
+  cursor: pointer;
+}
+button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+button.primary { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+button.primary:hover { background: var(--vscode-button-hoverBackground); }
+button:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+ul { list-style: none; margin: 0; padding: 0; }
+.findings > li {
+  margin-bottom: 12px;
+  padding: 10px 14px 12px;
+  border-radius: 6px;
+  border-left: 4px solid var(--tone);
+  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
+}
+.findings .stop { --tone: var(--vscode-editorError-foreground, #f14c4c); }
+.findings .warn { --tone: var(--vscode-editorWarning-foreground, #cca700); }
+.findings .info { --tone: var(--vscode-editorInfo-foreground, #3794ff); }
+.title { font-weight: 600; }
+.detail { white-space: pre-line; opacity: 0.85; }
+button.place {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 4px 10px;
+  text-align: left;
+  background: transparent;
+  color: var(--vscode-foreground);
+  border-color: var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
+}
+button.place:hover { background: var(--vscode-list-hoverBackground); }
+.where { flex: none; color: var(--vscode-textLink-foreground); }
+.text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--vscode-editor-font-family, monospace); }
+h2 { margin: 22px 0 8px; font-size: 1em; }
+.checked { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.good b { color: var(--good); }
+.bad { font-weight: 600; }
+.bad b { color: var(--vscode-editorWarning-foreground, #cca700); }
+.copies li { display: flex; align-items: center; gap: 10px; min-height: 38px; }
+.state { flex: none; font-weight: 600; padding: 0 10px; border-radius: 999px; border: 1px solid currentColor; font-size: 0.9em; }
+.current .state { color: var(--good); }
+.older .state { color: var(--vscode-editorWarning-foreground, #cca700); }
+.gone { opacity: 0.7; }
+.path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 18px; margin: 18px 0 0; }
+dt { opacity: 0.75; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.old { display: none; margin-bottom: 12px; padding: 8px 14px; border-radius: 6px; font-weight: 600; color: var(--vscode-statusBarItem-warningForeground, #fff); background: var(--vscode-statusBarItem-warningBackground, #7a6400); }
+.outdated .old { display: block; }
+.outdated .head, .outdated .findings, .outdated .checked, .outdated dl { opacity: 0.45; }
+.outdated .actions button:not([data-cmd="again"]) { display: none; }

@@ -1,20 +1,29 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { cfg, debugDir, isTexDocument, platformSupported, processEnv, resolveServer } from './config';
+import { CheckPanel } from './checkPanel';
+import { applyLanguage, cfg, debugDir, isTexDocument, platformSupported, previewKey, processEnv, resolveServer } from './config';
+import { tr } from './i18n';
+import { matrixActions, MatrixView } from './matrixView';
 import { PreviewPanel, VIEW_TYPE } from './preview/panel';
 import { ResourceLoader } from './resources';
 import { findMainFile, isMainFile, PREVIEW_WRAPPER, previewWrapper } from './root';
 import { type Screen, Session } from './session';
 import { pruneReleases } from './prebuilt';
 import { buildFromSource, checkForRtexUpdate, checkSetup, installRtex, selectServerPath, updateRtex } from './setup';
+import { PdfKeeper } from './pdfKeeper';
 import { StatusBar } from './statusBar';
+import { WhileLive } from './whileLive';
 
-const WALKTHROUGH = 'henryxiaoyang.realtime-tex#realtimeTex.welcome';
+const walkthrough = (): string => `${ctx.extension.id}#realtimeTex.welcome`;
+/** The extension this one is a fork of; both register the same commands. */
+const ORIGINAL = 'henryxiaoyang.realtime-tex';
 
 let ctx: vscode.ExtensionContext;
 let log: vscode.OutputChannel;
 let statusBar: StatusBar;
+let whileLive: WhileLive | undefined;
+let pdfs: PdfKeeper | undefined;
 let lastTexDoc: vscode.Uri | undefined;
 
 /** One previewed document: its engine and the panel showing it. No panel: started by
@@ -55,26 +64,45 @@ const sessionsFor = (doc: vscode.TextDocument): Session[] => sessions().filter((
 export interface Api {
   session(): Session | undefined;
   panel(): PreviewPanel | undefined;
+  /** The state of the PDF file of `main` (pdfState.ts). */
+  pdf(main: string): ReturnType<PdfKeeper['state']>;
 }
 
 export function activate(context: vscode.ExtensionContext): Api {
   ctx = context;
+  applyLanguage();
+  if (vscode.extensions.getExtension(ORIGINAL)) {
+    void askToRemoveOriginal();
+    return { session: () => undefined, panel: () => undefined, pdf: () => Promise.reject(new Error('not active')) };
+  }
   log = vscode.window.createOutputChannel('Realtime TeX');
   statusBar = new StatusBar();
-  context.subscriptions.push(log, statusBar, { dispose: () => [...previews.values()].forEach(endSession) });
+  pdfs = new PdfKeeper(ctx, (m) => log.appendLine(m), sessions, () => [...previews.values()].find((p) => p.panel?.panel.active)?.session.mainFile ?? checks?.focused, mainFileFor, () => whileLive?.changed());
+  pdfs.onInfo((i) => previews.get(i.main)?.panel?.showPdf(i));
+  const checks: CheckPanel | undefined = new CheckPanel(ctx, pdfs, () => (current()?.panel ?? spare)?.panel.viewColumn);
+  const matrix = new MatrixView(ctx);
+  whileLive = new WhileLive(ctx, (m) => log.appendLine(m), () => sessions().some((s) => s.running) || !!pdfs?.busy);
+  context.subscriptions.push(log, statusBar, whileLive, pdfs, checks, matrix, vscode.languages.registerCodeActionsProvider([{ language: 'latex' }, { language: 'tex' }, { pattern: '**/*.tex' }], matrixActions, { providedCodeActionKinds: [vscode.CodeActionKind.RefactorRewrite] }), { dispose: () => [...previews.values()].forEach(endSession) });
 
   const reg = (id: string, fn: (...args: any[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
   reg('realtimeTex.openPreview', (uri?: vscode.Uri) => openPreview(uri, true));
   reg('realtimeTex.openPreviewHere', (uri?: vscode.Uri) => openPreview(uri, false));
   reg('realtimeTex.previewFile', (uri?: vscode.Uri) => openPreview(uri, true, true));
-  reg('realtimeTex.exportPdf', () => withSession((s) => s.exportPdf()));
+  reg('realtimeTex.check', (main?: unknown) => checks.open(typeof main === 'string' ? main : undefined));
+  reg('realtimeTex.editMatrix', () => matrix.open());
+  // the same where VS Code can tell that the bottom panel is closed
+  reg('realtimeTex.editMatrix.panelClosed', () => matrix.open({ shown: false }));
+  // the PDF of a whole document is made in one place, which also knows whether it is current
+  reg('realtimeTex.exportPdf', () => withSession((s) => (s.preview ? s.exportPdf() : checks.open(s.mainFile))));
   reg('realtimeTex.recompile', () => withSession((s) => s.recompile()));
   reg('realtimeTex.restart', () => {
     const s = session();
     return s ? s.restart().then(updateUi) : openPreview(undefined, true);
   });
   reg('realtimeTex.stop', async () => {
-    await session()?.stop();
+    const s = session();
+    if (s) void pdfs?.finish(s);
+    await s?.stop();
     updateUi();
   });
   reg('realtimeTex.showLog', () => log.show(true));
@@ -93,10 +121,17 @@ export function activate(context: vscode.ExtensionContext): Api {
   });
   reg('realtimeTex.selectMainFile', () => selectMainFile());
   reg('realtimeTex.syncToPreview', () => syncToPreview(true));
-  reg('realtimeTex.gettingStarted', () => vscode.commands.executeCommand('workbench.action.openWalkthrough', WALKTHROUGH, false));
+  reg('realtimeTex.gettingStarted', () => vscode.commands.executeCommand('workbench.action.openWalkthrough', walkthrough(), false));
 
   context.subscriptions.push(
-    vscode.workspace.onDidChangeTextDocument((e) => sessionsFor(e.document).forEach((s) => s.onDidChangeDocument(e))),
+    vscode.workspace.onDidChangeTextDocument((e) => {
+      const shown = sessionsFor(e.document);
+      for (const s of shown) s.onDidChangeDocument(e);
+      const live = e.contentChanges.length ? shown.filter((s) => s.running && s.relPath(e.document) !== undefined) : [];
+      const support = e.contentChanges.length > 0 && /\.(?:bib|sty|cls)$/i.test(e.document.fileName) && sessions().some((s) => s.running && e.document.fileName.startsWith(s.projectRoot + path.sep));
+      if (live.length || support) whileLive?.edited(e.document);
+      for (const s of live) pdfs?.edited(s);
+    }),
     vscode.workspace.onDidOpenTextDocument((d) => sessionsFor(d).forEach((s) => s.onDidOpenDocument(d))),
     vscode.workspace.onDidChangeConfiguration((e) => {
       const engineSettings = ['realtimeTex.engine', 'realtimeTex.debug', 'realtimeTex.serverPath', 'realtimeTex.texliveBin', 'realtimeTex.texDir', 'realtimeTex.buildDir', 'realtimeTex.env'];
@@ -146,11 +181,22 @@ export function activate(context: vscode.ExtensionContext): Api {
     void checkForRtexUpdate(ctx, restartAfterBuild);
   }, 15000);
   context.subscriptions.push({ dispose: () => clearTimeout(updateTimer) });
-  return { session, panel: () => current()?.panel ?? spare };
+  return { session, panel: () => current()?.panel ?? spare, pdf: (main) => pdfs!.state(main) };
+}
+
+/** Both extensions at once would fight over the commands and the PDF. */
+async function askToRemoveOriginal(): Promise<void> {
+  const remove = tr('Uninstall Realtime TeX');
+  const pick = await vscode.window.showWarningMessage(tr('Realtime TeX Plus contains all of Realtime TeX, and the two cannot run together. Uninstall the original to use this one.'), remove);
+  if (pick !== remove) return;
+  await vscode.commands.executeCommand('workbench.extensions.uninstallExtension', ORIGINAL);
+  const reload = tr('Reload Window');
+  if ((await vscode.window.showInformationMessage(tr('Reload the window to finish.'), reload)) === reload) void vscode.commands.executeCommand('workbench.action.reloadWindow');
 }
 
 export async function deactivate(): Promise<void> {
-  await Promise.all(sessions().map((s) => s.stop()));
+  for (const s of sessions()) pdfs?.leave(s);
+  await Promise.all([whileLive?.stop(), ...sessions().map((s) => s.stop())]);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -170,6 +216,7 @@ const panelHost = {
     if (!p) return;
     p.panel = undefined;
     if (cfg().get<boolean>('stopWhenPreviewCloses', true) && !cfg().get<boolean>('autoStart', false)) {
+      void pdfs?.finish(p.session);
       void p.session.stop().then(updateUi);
     }
     updateUi();
@@ -190,6 +237,7 @@ function updateUi(): void {
   const s = session();
   statusBar.update(s?.status, !!ed && isTexDocument(ed.document));
   void vscode.commands.executeCommand('setContext', 'realtimeTex.running', !!s?.running);
+  void whileLive?.changed();
 }
 
 async function withSession(fn: (s: Session) => unknown, evenIfStopped = false): Promise<void> {
@@ -218,9 +266,9 @@ async function exists(file: string): Promise<boolean> {
 function noFileScreen() {
   return {
     screen: 'noMain' as const,
-    title: 'Open a LaTeX file to preview it',
-    message: 'Open a .tex file in an editor, then click the preview button in its title bar or press Ctrl+Alt+V.',
-    actions: [{ label: 'Choose Main File…', command: 'realtimeTex.selectMainFile', primary: true }],
+    title: tr('Open a LaTeX file to preview it'),
+    message: tr('Open a .tex file in an editor, then click the preview button in its title bar or press {0}.', previewKey()),
+    actions: [{ label: tr('Choose Main File…'), command: 'realtimeTex.selectMainFile', primary: true }],
   };
 }
 
@@ -287,10 +335,10 @@ async function openPreview(uri: vscode.Uri | undefined, beside: boolean, alone =
   if (!main) {
     show({
       screen: 'noMain',
-      message: `${path.basename(doc.fsPath)} has no \\documentclass, and no single main file includes it. Choose the main file of this project (you can also add "% !TEX root = main.tex" at the top of ${path.basename(doc.fsPath)}).`,
+      message: tr('{0} has no \\documentclass, and no single main file includes it. Choose the main file of this project (you can also add "% !TEX root = main.tex" at the top of {0}).', path.basename(doc.fsPath)),
       actions: [
-        { label: 'Choose Main File…', command: 'realtimeTex.selectMainFile', primary: true },
-        { label: 'Preview This File Only', command: 'realtimeTex.previewFile' },
+        { label: tr('Choose Main File…'), command: 'realtimeTex.selectMainFile', primary: true },
+        { label: tr('Preview This File Only'), command: 'realtimeTex.previewFile' },
       ],
     });
     return;
@@ -354,6 +402,7 @@ async function startFor(main: string, target?: vscode.ViewColumn | PreviewPanel,
   lastUsed = p;
   if (!p.session.running) await p.session.start();
   updateUi();
+  pdfs?.refreshSoon(0);
 }
 
 function bindPanel(p: Preview, panel: PreviewPanel): void {
@@ -448,14 +497,14 @@ async function welcome(): Promise<void> {
   await new Promise((r) => setTimeout(r, 3000));
   if (spare || [...previews.values()].some((p) => p.panel)) return;
   if (!resolveServer(ctx)) {
-    void vscode.commands.executeCommand('workbench.action.openWalkthrough', WALKTHROUGH, false);
+    void vscode.commands.executeCommand('workbench.action.openWalkthrough', walkthrough(), false);
     return;
   }
   const pick = await vscode.window.showInformationMessage(
-    'Realtime TeX is ready: open the live preview with the preview button in the editor title or Ctrl+Alt+V.',
-    'Open Live Preview',
-    'Get Started',
+    tr('Realtime TeX is ready: open the live preview with the preview button in the editor title or {0}.', previewKey()),
+    tr('Live Preview'),
+    tr('Get Started'),
   );
-  if (pick === 'Open Live Preview') void openPreview(undefined, true);
-  if (pick === 'Get Started') void vscode.commands.executeCommand('workbench.action.openWalkthrough', WALKTHROUGH, false);
+  if (pick === tr('Live Preview')) void openPreview(undefined, true);
+  if (pick === tr('Get Started')) void vscode.commands.executeCommand('workbench.action.openWalkthrough', walkthrough(), false);
 }

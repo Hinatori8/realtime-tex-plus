@@ -1,11 +1,14 @@
 **
 !dist/extension.js
 !dist/webview.js
+!dist/pdf-job.js
+!dist/matrix.js
 !dist/pdf.worker.mjs
 !dist/pdf-links.worker.js
 !media/**
 !package.json
 !README.md
-!README.zh-CN.md
 !CHANGELOG.md
 !LICENSE
+!README.en.md
+!THIRD_PARTY_LICENSES.txt

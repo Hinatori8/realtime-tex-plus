@@ -28,6 +28,8 @@ const pdfLinksWorker = (outfile) => ({
 const builds = [
   { ...common, entryPoints: ['src/extension.ts'], outfile: 'dist/extension.js', platform: 'node', format: 'cjs', target: 'node18', external: ['vscode'] },
   { ...common, entryPoints: ['webview/main.ts'], outfile: 'dist/webview.js', platform: 'browser', format: 'esm', target: 'chrome114' },
+  { ...common, entryPoints: ['webview/matrix.ts'], outfile: 'dist/matrix.js', platform: 'browser', format: 'iife', target: 'chrome114' },
+  { ...common, entryPoints: ['src/pdfJob.ts'], outfile: 'dist/pdf-job.js', platform: 'node', format: 'cjs', target: 'node18' },
   pdfLinksWorker('dist/pdf-links.worker.js'),
 ];
 

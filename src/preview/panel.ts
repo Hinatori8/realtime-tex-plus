@@ -4,6 +4,8 @@ import { randomBytes } from 'crypto';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { cfg } from '../config';
+import { getLang, tr } from '../i18n';
+import type { PdfInfo } from '../pdfKeeper';
 import { fontKey } from '../fontKey';
 import type { HostToWebview, WebviewToHost } from '../messages';
 import { packPages } from '../pages';
@@ -123,6 +125,11 @@ export class PreviewPanel implements vscode.Disposable {
   /** Show a screen without a session (no main file, unsupported platform…). */
   showScreen(s: Screen): void {
     this.post({ type: 'screen', ...s });
+  }
+
+  /** The state of the document's PDF file, for the button in the toolbar. */
+  showPdf(info: PdfInfo): void {
+    if (this.session?.mainFile === info.main && !this.session.preview) this.post({ type: 'pdf', text: info.text, tooltip: info.tooltip, tone: info.tone });
   }
 
   reveal(preserveFocus = true): void {
@@ -385,7 +392,7 @@ export class PreviewPanel implements vscode.Disposable {
     const key = 'realtimeTex.hintShown';
     if (this.ctx.globalState.get<boolean>(key)) return;
     void this.ctx.globalState.update(key, true);
-    this.post({ type: 'hint', text: 'Tip: double-click a word in the preview to put the cursor there in the source.' });
+    this.post({ type: 'hint', text: tr('Tip: double-click a word in the preview to put the cursor there in the source.') });
   }
 
   private html(): string {
@@ -395,6 +402,8 @@ export class PreviewPanel implements vscode.Disposable {
     const style = w.asWebviewUri(vscode.Uri.joinPath(this.ctx.extensionUri, 'media', 'preview.css'));
     const worker = w.asWebviewUri(vscode.Uri.joinPath(this.ctx.extensionUri, 'dist', 'pdf.worker.mjs'));
     const boot = {
+      lang: getLang(),
+      mac: process.platform === 'darwin',
       workerUrl: worker.toString(),
       zoom: cfg().get<string>('preview.zoom', 'fitWidth'),
       follow: cfg().get<boolean>('syncCursor', true),
@@ -410,7 +419,7 @@ export class PreviewPanel implements vscode.Disposable {
       `connect-src ${w.cspSource}`,
     ].join('; ');
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${getLang()}">
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">

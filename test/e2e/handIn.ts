@@ -1,0 +1,87 @@
+// The PDF file in a real VS Code with the released engine, Biber and Japanese names: made, called
+// old, made again while typing pauses and when the preview closes.
+import { existsSync, readFileSync, writeFileSync } from 'fs';
+import * as path from 'path';
+import * as vscode from 'vscode';
+import type { Api } from '../../src/extension';
+
+type Wait = (what: string, cond: () => boolean, timeoutMs?: number) => Promise<void>;
+
+export async function handIn(api: Api, folder: string, step: (s: string) => void, waitFor: Wait): Promise<void> {
+  // a space and characters macOS may spell in two ways
+  const dir = path.join(folder, '課題 レポート');
+  const main = path.join(dir, '自由レポート.tex');
+  const pdf = main.replace(/tex$/, 'pdf');
+  const tex = [
+    '\\documentclass{article}',
+    '\\usepackage{luatexja,amsmath}',
+    '\\usepackage[backend=biber]{biblatex}',
+    '\\addbibresource{ref.bib}',
+    '\\begin{document}',
+    '\\section{はじめに}\\label{sec:a}',
+    '第\\ref{sec:nai}節で文献\\cite{kelley}を引用する。',
+    '',
+    'もう1つの段落です。',
+    '\\printbibliography',
+    '\\end{document}',
+    '',
+  ].join('\n');
+  await vscode.workspace.fs.createDirectory(vscode.Uri.file(dir));
+  writeFileSync(path.join(dir, 'ref.bib'), '@book{kelley, author={C. T. Kelley}, title={Iterative Methods}, publisher={SIAM}, year={1995}}\n');
+  writeFileSync(main, tex);
+
+  let state = '';
+  const poll = setInterval(() => void api.pdf(main).then((s) => (state = `${s.state}${s.last?.reason ? ` (${s.last.reason})` : ''}`), (e) => (state = String(e))), 500);
+  const reach = async (want: string, timeoutMs = 240000) => {
+    try {
+      await waitFor(`the PDF to be "${want}"`, () => state === want, timeoutMs);
+    } catch (e) {
+      throw new Error(`${(e as Error).message}; it is "${state}"`);
+    }
+  };
+  const doc = await vscode.workspace.openTextDocument(main);
+  const change = async (from: string, to: string) => {
+    const ed = await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
+    const at = doc.getText().indexOf(from);
+    if (at < 0) throw new Error(`no ${from} in the source`);
+    await ed.edit((e) => e.replace(new vscode.Range(doc.positionAt(at), doc.positionAt(at + from.length)), to));
+  };
+  const cfg = vscode.workspace.getConfiguration('realtimeTex');
+  try {
+    await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
+    await vscode.commands.executeCommand('realtimeTex.check', main);
+    await reach('flaws');
+    if (!existsSync(pdf) || !readFileSync(pdf).subarray(0, 5).equals(Buffer.from('%PDF-'))) throw new Error('no PDF');
+    step('check: PDF made next to the source, ?? noticed');
+
+    await change('sec:nai', 'sec:a');
+    await reach('stale');
+    await vscode.commands.executeCommand('realtimeTex.check', main);
+    await reach('current');
+    step('check: old after an edit, current again after the check (Biber and references done)');
+    await vscode.commands.executeCommand('workbench.action.closeEditorsInOtherGroups');
+
+    await cfg.update('pdf.delay', 5, vscode.ConfigurationTarget.Global);
+    await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
+    await vscode.commands.executeCommand('realtimeTex.openPreview');
+    await waitFor('its session', () => api.session()?.mainFile === main, 20000);
+    const s = api.session()!;
+    await waitFor('its layout', () => s.status.phase === 'live' && s.model.hasLayout && s.status.convergence?.state === 'Converged' && !s.status.pending, 180000);
+    await change('もう1つの段落', 'もう1つの、直した段落');
+    await reach('stale', 20000);
+    await waitFor('the edit to be saved', () => !doc.isDirty, 20000);
+    await reach('current');
+    step('while live: the edit was saved and the PDF made again on its own');
+
+    await cfg.update('pdf.delay', 0, vscode.ConfigurationTarget.Global);
+    await change('直した段落', '閉じる前に直した段落');
+    await reach('stale', 20000);
+    api.panel()!.panel.dispose();
+    await reach('current');
+    if (!readFileSync(main, 'utf8').includes('閉じる前に直した段落')) throw new Error('the last edit was not saved');
+    step('closing the preview: the last edit is saved and in the PDF');
+  } finally {
+    clearInterval(poll);
+    await cfg.update('pdf.delay', undefined, vscode.ConfigurationTarget.Global);
+  }
+}

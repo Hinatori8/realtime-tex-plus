@@ -21,6 +21,7 @@ async function main(): Promise<void> {
     JSON.stringify({
       'realtimeTex.serverPath': server,
       'realtimeTex.texliveBin': tlbin,
+      'realtimeTex.language': 'en',
       'workbench.startupEditor': 'none',
       'security.workspace.trust.enabled': false,
       'window.zoomLevel': 0,
@@ -31,7 +32,7 @@ async function main(): Promise<void> {
       extensionDevelopmentPath: root,
       extensionTestsPath: path.join(root, 'out', 'e2e', 'suite.js'),
       launchArgs: [workspace, '--user-data-dir', userData, '--disable-extensions', '--disable-gpu'],
-      extensionTestsEnv: { RTEX_E2E_OUT: process.env.RTEX_E2E_OUT ?? path.join(work, 'shots') },
+      extensionTestsEnv: { RTEX_E2E_ONLY: process.env.RTEX_E2E_ONLY ?? '', RTEX_E2E_OUT: process.env.RTEX_E2E_OUT ?? path.join(work, 'shots') },
     });
   } catch (e) {
     // the extension's output channel (what rtex said) is the first thing to read on a failure

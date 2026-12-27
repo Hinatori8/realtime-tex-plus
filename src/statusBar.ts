@@ -1,5 +1,7 @@
 // The status bar entry: one click opens the preview; while running it says what the engine does.
 import * as vscode from 'vscode';
+import { previewKey } from './config';
+import { tr } from './i18n';
 import { describe, SessionStatus } from './status';
 
 const ICON: Record<string, string> = {
@@ -25,17 +27,17 @@ export class StatusBar implements vscode.Disposable {
       this.item.hide();
       return;
     }
-    const d = describe(s);
-    this.item.text = `${ICON[d.kind] ?? ''} ${s.phase === 'idle' || s.phase === 'stopped' ? 'Live Preview' : `TeX: ${d.text}`}`;
+    const d = describe(s, previewKey());
+    this.item.text = `${ICON[d.kind] ?? ''} ${s.phase === 'idle' || s.phase === 'stopped' ? tr('Live Preview') : `TeX: ${d.text}`}`;
     const md = new vscode.MarkdownString(undefined, true);
     md.isTrusted = true;
     md.appendMarkdown(`**Realtime TeX**${s.mainName && running ? ` — ${s.mainName}` : ''}\n\n${d.tooltip}\n\n`);
     if (running) {
       md.appendMarkdown(
-        '[$(open-preview) Show Preview](command:realtimeTex.openPreview) · [$(file-pdf) Export PDF](command:realtimeTex.exportPdf) · [$(refresh) Recompile](command:realtimeTex.recompile) · [$(output) Log](command:realtimeTex.showLog)',
+        `[$(open-preview) ${tr('Live Preview')}](command:realtimeTex.openPreview) · [$(checklist) ${tr('Check Before Handing In')}](command:realtimeTex.check) · [$(refresh) ${tr('Recompile')}](command:realtimeTex.recompile) · [$(output) ${tr('Show Log')}](command:realtimeTex.showLog)`,
       );
     } else {
-      md.appendMarkdown('[$(open-preview) Open Live Preview](command:realtimeTex.openPreview) · [$(rocket) Get Started](command:realtimeTex.gettingStarted)');
+      md.appendMarkdown(`[$(open-preview) ${tr('Live Preview')}](command:realtimeTex.openPreview) · [$(rocket) ${tr('Get Started')}](command:realtimeTex.gettingStarted)`);
     }
     this.item.tooltip = md;
     this.item.command = d.kind === 'error' || d.kind === 'warn' ? 'workbench.actions.view.problems' : 'realtimeTex.openPreview';

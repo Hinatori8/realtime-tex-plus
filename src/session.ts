@@ -5,8 +5,11 @@ import { existsSync, promises as fs, rmSync } from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { PreviewModel } from '../webview/model';
-import { buildDirFor, debugDir, engineArgs, exportPathFor, processEnv, resolveServer, ServerLocation } from './config';
+import { buildDirFor, debugDir, engineArgs, errorDelayMs, exportPathFor, processEnv, resolveServer, ServerLocation } from './config';
 import { ShadowText } from './edits';
+import { ErrorDelay } from './errorDelay';
+import { getLang, tr } from './i18n';
+import { errorRange, explainJa } from './texHelp';
 import { LiveGutter } from './gutter';
 import type { LiveMark } from './liveMarks';
 import type { ImageDirs } from './resources';
@@ -48,12 +51,22 @@ export type SessionOutput =
   | { kind: 'banner'; text: string | null; level?: 'info' | 'warn' | 'error'; actions?: Action[] };
 
 const ACTIONS = {
-  showLog: { label: 'Show Log', command: 'realtimeTex.showLog' },
-  restart: { label: 'Restart', command: 'realtimeTex.restart', primary: true },
-  checkSetup: { label: 'Check Setup', command: 'realtimeTex.checkSetup' },
-  problems: { label: 'Show Problems', command: 'workbench.actions.view.problems', primary: true },
-  recompile: { label: 'Recompile', command: 'realtimeTex.recompile' },
-} satisfies Record<string, Action>;
+  get showLog(): Action {
+    return { label: tr('Show Log'), command: 'realtimeTex.showLog' };
+  },
+  get restart(): Action {
+    return { label: tr('Restart'), command: 'realtimeTex.restart', primary: true };
+  },
+  get checkSetup(): Action {
+    return { label: tr('Check Setup'), command: 'realtimeTex.checkSetup' };
+  },
+  get problems(): Action {
+    return { label: tr('Show Problems'), command: 'workbench.actions.view.problems', primary: true };
+  },
+  get recompile(): Action {
+    return { label: tr('Recompile'), command: 'realtimeTex.recompile' };
+  },
+};
 
 export class Session implements vscode.Disposable {
   readonly projectRoot: string;
@@ -80,6 +93,11 @@ export class Session implements vscode.Disposable {
   private generation = -1;
   private bgDiagnosticsThisPass = false;
   private diags = new Map<string, RtexDiagnostic[]>();
+  /** Errors of live compiles, shown once typing pauses. */
+  private readonly liveErrors = new ErrorDelay<RtexDiagnostic>(
+    (items) => this.setDiagnostics('live', items),
+    () => errorDelayMs(vscode.Uri.file(this.sourceFile)),
+  );
   private exports = new Map<number, (ev: PdfExportedEvent) => void>();
   private pendingTimer: ReturnType<typeof setTimeout> | undefined;
   private startedAt = 0;
@@ -195,11 +213,11 @@ export class Session implements vscode.Disposable {
       this.setScreen({
         screen: 'notInstalled',
         message:
-          'Realtime TeX uses the rtex engine from the realtime-tex project to re-typeset only the paragraph you edit. Install it once (a download of a few MB), or point the extension at an rtex binary you already have.',
+          tr('Realtime TeX uses the rtex engine from the realtime-tex project to re-typeset only the paragraph you edit. Install it once (a download of a few MB), or point the extension at an rtex binary you already have.'),
         actions: [
-          { label: 'Install rtex', command: 'realtimeTex.installRtex', primary: true },
-          { label: 'Build from Source', command: 'realtimeTex.buildFromSource' },
-          { label: 'Locate rtex Binary…', command: 'realtimeTex.selectServerPath' },
+          { label: tr('Install rtex'), command: 'realtimeTex.installRtex', primary: true },
+          { label: tr('Build from Source'), command: 'realtimeTex.buildFromSource' },
+          { label: tr('Locate rtex Binary…'), command: 'realtimeTex.selectServerPath' },
           ACTIONS.checkSetup,
         ],
       });
@@ -241,7 +259,7 @@ export class Session implements vscode.Disposable {
     this.setPhase('starting');
     this.setScreen({
       screen: 'starting',
-      message: `Loading LuaLaTeX and the packages in the preamble of ${this.name}. The first start takes a few seconds.`,
+      message: tr('Loading LuaLaTeX and the packages in the preamble of {0}. The first start takes a few seconds.', this.name),
     });
     proc.start();
     // rtex reads the files from disk; give it the editor's unsaved text
@@ -267,8 +285,8 @@ export class Session implements vscode.Disposable {
     this.setPhase('stopped');
     this.setScreen({
       screen: 'stopped',
-      message: 'The engine is stopped. Start it again to keep the preview updating as you type.',
-      actions: [{ label: 'Start Again', command: 'realtimeTex.restart', primary: true }],
+      message: tr('The engine is stopped. Start it again to keep the preview updating as you type.'),
+      actions: [{ label: tr('Start Again'), command: 'realtimeTex.restart', primary: true }],
     });
   }
 
@@ -288,6 +306,7 @@ export class Session implements vscode.Disposable {
     this.disposeWatchers();
     this.removeWrapper();
     this.gutter.dispose();
+    this.liveErrors.cancel();
     this.diagnostics.clear();
     clearTimeout(this.pendingTimer);
     this.outputEmitter.dispose();
@@ -312,7 +331,7 @@ export class Session implements vscode.Disposable {
       this.setScreen({
         screen: 'notInstalled',
         message: `The rtex binary could not be started (${info.error.code}): ${this.server?.path}`,
-        actions: [{ label: 'Reinstall rtex', command: 'realtimeTex.installRtex', primary: true }, { label: 'Locate rtex Binary…', command: 'realtimeTex.selectServerPath' }, ACTIONS.checkSetup],
+        actions: [{ label: 'Reinstall rtex', command: 'realtimeTex.installRtex', primary: true }, { label: tr('Locate rtex Binary…'), command: 'realtimeTex.selectServerPath' }, ACTIONS.checkSetup],
       });
       return;
     }
@@ -327,7 +346,7 @@ export class Session implements vscode.Disposable {
     this.setPhase('failed');
     this.setScreen({
       screen: 'error',
-      title: 'The engine stopped',
+      title: tr('The engine stopped'),
       message: hint.message,
       detail: tail || undefined,
       actions: [...hint.actions, ACTIONS.restart, ACTIONS.showLog, ACTIONS.checkSetup],
@@ -517,7 +536,7 @@ export class Session implements vscode.Disposable {
             this.setPhase('compiling');
             this.setScreen({
               screen: 'compiling',
-              message: `Running the first full compile of ${this.name}. After that, the preview updates as you type.`,
+              message: tr('Running the first full compile of {0}. After that, the preview updates as you type.', this.name),
             });
           }
           this.outputEmitter.fire({ kind: 'banner', text: null });
@@ -525,7 +544,7 @@ export class Session implements vscode.Disposable {
           this.outputEmitter.fire({
             kind: 'banner',
             level: 'warn',
-            text: `Live typing is paused: the engine could not load the preamble${ev.reason ? ` (${firstLine(ev.reason)})` : ''}. The preview still updates after each full compile.`,
+            text: tr('Live typing is paused: the engine could not load the preamble{0}. The preview still updates after each full compile.', ev.reason ? ` (${firstLine(ev.reason)})` : ''),
             actions: [ACTIONS.showLog],
           });
         } else if (ev.state === 'Starting' && this.model.hasLayout) {
@@ -549,7 +568,7 @@ export class Session implements vscode.Disposable {
           // blanking the paragraph. While typing, every intermediate state that does not
           // parse would otherwise flash the block away and back.
           this.statusValue.lastFastMs = ev.timing.total_us / 1000;
-          this.setDiagnostics('live', ev.diagnostics);
+          this.liveErrors.update(ev.diagnostics);
           break;
         }
         this.statusValue.lastFastMs = ev.timing.total_us / 1000;
@@ -565,9 +584,9 @@ export class Session implements vscode.Disposable {
         this.outputEmitter.fire({ kind: 'paragraph', ev });
         this.gutter.state.observed([ev.par_id], true);
         this.gutter.refresh();
-        this.setDiagnostics('live', ev.diagnostics);
+        this.liveErrors.update(ev.diagnostics);
         if (ev.pagination_stale || ev.reasons.length) {
-          this.statusValue.lastBackgroundReason = ev.reasons.includes('inserts') ? 'footnote text is placed with the page' : 'the paragraph changed its number of lines';
+          this.statusValue.lastBackgroundReason = ev.reasons.includes('inserts') ? tr('footnote text is placed with the page') : tr('the paragraph changed its number of lines');
           this.setPending(true);
         } else this.emitStatus();
         break;
@@ -577,7 +596,8 @@ export class Session implements vscode.Disposable {
           this.log.appendLine(`[${ev.source}] ${d.severity}${d.file ? ` ${d.file}${d.line ? `:${d.line}` : ''}` : ''}: ${d.message}`);
         }
         if (ev.source === 'background') this.bgDiagnosticsThisPass = true;
-        this.setDiagnostics(ev.source, ev.items);
+        if (ev.source === 'live') this.liveErrors.update(ev.items);
+        else this.setDiagnostics(ev.source, ev.items);
         break;
       case 'BackgroundScheduled':
         // the edited part (or the engine after typesetting it) went to the full compile
@@ -607,6 +627,7 @@ export class Session implements vscode.Disposable {
     }
     if (!this.bgDiagnosticsThisPass) this.setDiagnostics('background', []);
     this.bgDiagnosticsThisPass = false;
+    this.liveErrors.cancel();
     this.setDiagnostics('live', []);
     const keepFromRevision = ev.convergence.state === 'Stale' ? ev.convergence.pending_since : null;
     this.layoutVersion = ev.versions.layout_version;
@@ -662,16 +683,16 @@ export class Session implements vscode.Disposable {
       advice = 'The full compile did not produce any page. The LaTeX log has the details.';
     }
     const actions: Action[] = [
-      { label: 'Open LaTeX Log', command: 'realtimeTex.openLatexLog', primary: true },
+      { label: tr('Open LaTeX Log'), command: 'realtimeTex.openLatexLog', primary: true },
       ACTIONS.problems,
       ACTIONS.showLog,
       ACTIONS.recompile,
     ];
     this.setPhase('live');
     if (!this.model.hasLayout) {
-      this.setScreen({ screen: 'error', title: 'The document produced no pages', message: advice, detail, actions });
+      this.setScreen({ screen: 'error', title: tr('The document produced no pages'), message: advice, detail, actions });
     } else {
-      this.outputEmitter.fire({ kind: 'banner', level: 'error', text: `The last full compile failed. ${firstLine(advice)} The preview shows the previous result.`, actions });
+      this.outputEmitter.fire({ kind: 'banner', level: 'error', text: tr('The last full compile failed. {0} The preview shows the previous result.', firstLine(advice)), actions });
     }
     this.emitStatus();
   }
@@ -699,7 +720,10 @@ export class Session implements vscode.Disposable {
               ? vscode.DiagnosticSeverity.Warning
               : vscode.DiagnosticSeverity.Information;
         if (sev === vscode.DiagnosticSeverity.Error) errors++;
-        const diag = new vscode.Diagnostic(new vscode.Range(line, 0, line, 1000), d.message + (d.context ? `\n${d.context}` : ''), sev);
+        const text = this.lineText(file, line);
+        const [from, to] = text === undefined ? [0, 1000] : errorRange(text, d.message, d.context);
+        const help = getLang() === 'ja' && sev === vscode.DiagnosticSeverity.Error ? explainJa(d.message) : undefined;
+        const diag = new vscode.Diagnostic(new vscode.Range(line, from, line, to), `${help ? `${help} — ` : ''}${d.message}${d.context ? `\n${d.context}` : ''}`, sev);
         diag.source = 'LaTeX';
         if (!byFile.has(file)) byFile.set(file, []);
         byFile.get(file)!.push(diag);
@@ -711,6 +735,12 @@ export class Session implements vscode.Disposable {
       this.statusValue.errorCount = errors;
       this.emitStatus();
     }
+  }
+
+  /** Line `line` of `file` as the editor has it; undefined when it is not open. */
+  private lineText(file: string, line: number): string | undefined {
+    const doc = vscode.workspace.textDocuments.find((d) => d.fileName === file);
+    return doc && line < doc.lineCount ? doc.lineAt(line).text : undefined;
   }
 
   // -------------------------------------------------------------------------------------------
@@ -917,11 +947,11 @@ export class Session implements vscode.Disposable {
       if (secs < 15) return;
       this.setScreen({
         screen: 'compiling',
-        title: `Still typesetting… (${secs} s)`,
+        title: tr('Still typesetting… ({0} s)', secs),
         message:
           `The first full compile of ${this.name} is still running. Large documents take a while, and the very first LuaLaTeX run on a computer builds its font cache, which can take a few minutes.\n` +
           'The LaTeX log shows how far it got.',
-        actions: [{ label: 'Open LaTeX Log', command: 'realtimeTex.openLatexLog', primary: true }, ACTIONS.showLog, ACTIONS.restart],
+        actions: [{ label: tr('Open LaTeX Log'), command: 'realtimeTex.openLatexLog', primary: true }, ACTIONS.showLog, ACTIONS.restart],
       });
     }, 5000);
   }

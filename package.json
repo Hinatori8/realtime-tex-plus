@@ -1,13 +1,13 @@
 {
-  "name": "realtime-tex",
-  "displayName": "Realtime TeX",
-  "description": "Live LaTeX preview that re-typesets the paragraph you are editing in about a millisecond, powered by realtime-tex (rtex).",
-  "version": "0.0.7",
-  "publisher": "henryxiaoyang",
+  "name": "realtime-tex-plus",
+  "displayName": "Realtime TeX Plus",
+  "description": "Live LaTeX preview as you type, a check before you hand the PDF in, and matrices as tables. An unofficial fork of Realtime TeX. / 打つそばから組版されるLaTeXプレビュー、提出前チェック、行列の表編集",
+  "version": "0.1.0",
+  "publisher": "hinatori8",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin"
+    "url": "https://github.com/Hinatori8/realtime-tex-plus"
   },
   "engines": {
     "vscode": "^1.85.0"
@@ -21,7 +21,7 @@
     "latex",
     "tex",
     "luatex",
-    "preview",
+    "japanese",
     "live preview",
     "realtime"
   ],
@@ -61,6 +61,24 @@
         "title": "Preview This File Only",
         "category": "Realtime TeX",
         "icon": "$(file)"
+      },
+      {
+        "command": "realtimeTex.check",
+        "title": "提出前チェック (Check Before Handing In)",
+        "category": "Realtime TeX",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "realtimeTex.editMatrix",
+        "title": "行列を表で編集 (Edit Matrix as a Table)",
+        "category": "Realtime TeX",
+        "icon": "$(table)"
+      },
+      {
+        "command": "realtimeTex.editMatrix.panelClosed",
+        "title": "行列を表で編集 (Edit Matrix as a Table)",
+        "category": "Realtime TeX",
+        "icon": "$(table)"
       },
       {
         "command": "realtimeTex.exportPdf",
@@ -130,12 +148,12 @@
       },
       {
         "command": "realtimeTex.selectServerPath",
-        "title": "Locate rtex Binary\u2026",
+        "title": "Locate rtex Binary…",
         "category": "Realtime TeX"
       },
       {
         "command": "realtimeTex.selectMainFile",
-        "title": "Choose Main File\u2026",
+        "title": "Choose Main File…",
         "category": "Realtime TeX"
       },
       {
@@ -169,6 +187,18 @@
         "key": "ctrl+alt+e",
         "mac": "cmd+alt+e",
         "when": "editorLangId == latex || editorLangId == tex || resourceExtname == .tex"
+      },
+      {
+        "command": "realtimeTex.editMatrix",
+        "key": "ctrl+alt+m",
+        "mac": "cmd+alt+m",
+        "when": "(editorLangId == latex || editorLangId == tex || resourceExtname == .tex) && panelVisible"
+      },
+      {
+        "command": "realtimeTex.editMatrix.panelClosed",
+        "key": "ctrl+alt+m",
+        "mac": "cmd+alt+m",
+        "when": "(editorLangId == latex || editorLangId == tex || resourceExtname == .tex) && !panelVisible"
       }
     ],
     "menus": {
@@ -194,6 +224,16 @@
           "command": "realtimeTex.syncToPreview",
           "when": "realtimeTex.running && (editorLangId == latex || editorLangId == tex || resourceExtname == .tex)",
           "group": "navigation@91"
+        },
+        {
+          "command": "realtimeTex.editMatrix",
+          "when": "(editorLangId == latex || editorLangId == tex || resourceExtname == .tex) && panelVisible",
+          "group": "1_modification@9"
+        },
+        {
+          "command": "realtimeTex.editMatrix.panelClosed",
+          "when": "(editorLangId == latex || editorLangId == tex || resourceExtname == .tex) && !panelVisible",
+          "group": "1_modification@9"
         }
       ],
       "explorer/context": [
@@ -228,6 +268,14 @@
         {
           "command": "realtimeTex.openPreviewHere",
           "when": "false"
+        },
+        {
+          "command": "realtimeTex.editMatrix",
+          "when": "panelVisible"
+        },
+        {
+          "command": "realtimeTex.editMatrix.panelClosed",
+          "when": "!panelVisible"
         }
       ]
     },
@@ -310,7 +358,7 @@
         "realtimeTex.mainFile": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Main `.tex` file of the project, relative to the workspace folder. Leave empty to detect it automatically (from a `% !TEX root = \u2026` comment or the file containing `\\documentclass`).",
+          "markdownDescription": "Main `.tex` file of the project, relative to the workspace folder. Leave empty to detect it automatically (from a `% !TEX root = …` comment or the file containing `\\documentclass`).",
           "scope": "resource"
         },
         "realtimeTex.previewTemplate": {
@@ -322,7 +370,9 @@
         },
         "realtimeTex.env": {
           "type": "object",
-          "additionalProperties": { "type": "string" },
+          "additionalProperties": {
+            "type": "string"
+          },
           "default": {},
           "markdownDescription": "Environment variables for rtex and the TeX programs it runs, such as `TEXMFHOME` or `TEXINPUTS` for a `texmf` folder kept in the project. Set the same ones your own build uses (LaTeX Workshop's tools, a `.latexmkrc`). `${mainDir}` is the folder of the main file, `${workspaceFolder}` the workspace folder. Example: `{ \"TEXMFHOME\": \"${mainDir}/texmf\" }`.",
           "scope": "resource"
@@ -353,6 +403,75 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Mark each part of the source next to the line numbers while the preview runs: a **solid green bar** means the part updates live as you type, a **dotted amber bar** means it waits for the full compile (the preamble, TikZ, …). Hover over a marked part that went to the full compile to see why."
+        },
+        "realtimeTex.autoSaveDelay": {
+          "type": "number",
+          "default": 3000,
+          "minimum": 0,
+          "maximum": 600000,
+          "markdownDescription": "While the live preview runs, save an edited LaTeX file after this many milliseconds without typing (without running formatters). `0` turns it off. Has no effect when `#files.autoSave#` is `afterDelay`.",
+          "scope": "resource"
+        },
+        "realtimeTex.pauseLatexWorkshop": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Turn LaTeX Workshop's auto build (`latex-workshop.latex.autoBuild.run`) off while the live preview runs, and put it back when the preview closes. Builds you start yourself still work.",
+          "scope": "window"
+        },
+        "realtimeTex.language": {
+          "type": "string",
+          "enum": [
+            "ja",
+            "en",
+            "auto"
+          ],
+          "enumDescriptions": [
+            "日本語",
+            "English",
+            "The language of VS Code"
+          ],
+          "default": "ja",
+          "markdownDescription": "Language of the preview, the checks and the messages. Takes effect after the window is reloaded.",
+          "scope": "window"
+        },
+        "realtimeTex.check.words": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "More words that **Check Before Handing In** reports as notes left behind, besides `TODO`, `要記入`, `???` and the like.",
+          "scope": "resource"
+        },
+        "realtimeTex.pdf.delay": {
+          "type": "number",
+          "default": 20,
+          "minimum": 0,
+          "maximum": 3600,
+          "markdownDescription": "While the live preview runs, build the PDF file (`#realtimeTex.exportPath#`) in the background after this many seconds without typing, with Biber and as many passes as it needs. Waits a minute while there are errors. Raise it for a long document on a slow computer; `0` turns it off.",
+          "scope": "resource"
+        },
+        "realtimeTex.pdf.interval": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "maximum": 1440,
+          "markdownDescription": "While you type without the pause `#realtimeTex.pdf.delay#` asks for, build the PDF file at least every this many minutes. `0` turns it off.",
+          "scope": "resource"
+        },
+        "realtimeTex.pdf.onClose": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Build the PDF file when the live preview ends, also when its window closes.",
+          "scope": "resource"
+        },
+        "realtimeTex.editor.errorDelay": {
+          "type": "number",
+          "default": 500,
+          "minimum": 0,
+          "maximum": 10000,
+          "markdownDescription": "Milliseconds without typing before an error in the part you are editing is shown, so a half-typed command such as `\\frac{` does not flash errors. An error you fix disappears at once. `0` shows errors on every keystroke.",
+          "scope": "resource"
         },
         "realtimeTex.preview.invertInDarkTheme": {
           "type": "boolean",
@@ -477,7 +596,26 @@
           }
         ]
       }
-    ]
+    ],
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "realtimeTexMatrix",
+          "title": "行列",
+          "icon": "$(table)"
+        }
+      ]
+    },
+    "views": {
+      "realtimeTexMatrix": [
+        {
+          "type": "webview",
+          "id": "realtimeTex.matrix",
+          "name": "行列",
+          "when": "realtimeTex.matrixOpen"
+        }
+      ]
+    }
   },
   "scripts": {
     "build": "node esbuild.mjs",
@@ -500,5 +638,9 @@
     "@vscode/vsce": "^3.2.1",
     "esbuild": "^0.24.0",
     "typescript": "^5.6.3"
-  }
+  },
+  "bugs": {
+    "url": "https://github.com/Hinatori8/realtime-tex-plus/issues"
+  },
+  "homepage": "https://github.com/Hinatori8/realtime-tex-plus#readme"
 }
