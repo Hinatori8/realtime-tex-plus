@@ -51,7 +51,7 @@ test('the files of a document on disk', async (t) => {
   const look = async () => (await inputsOf(main, path.join(dir, 'main.pdf'), [path.join(dir, 'build')])).files;
   const a = await look();
   assert.deepEqual(
-    Object.keys(a).map((f) => path.relative(dir, f)).sort(),
+    Object.keys(a).map((f) => path.relative(dir, f).replace(/\\/g, '/')).sort(),
     ['../common.tex', '../pics/p.png', '2.tex', 'ch/deep.png', 'ch/one.tex', 'code.py', 'data.csv', 'fig.pdf', 'fig.tex', 'main.tex', 't.tikz'].sort(),
   );
   assert.ok(sameFiles(a, await look()));

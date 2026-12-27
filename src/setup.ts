@@ -432,6 +432,10 @@ export async function checkForRtexUpdate(ctx: vscode.ExtensionContext, onDone: (
   else if (pick === "Don't Check") await cfg().update('updateCheck', 'off', vscode.ConfigurationTarget.Global);
 }
 
+/** The script calls unzip, which not every Git for Windows has; the tar of Windows reads .zip
+ * files too. Called as `unzip -q -o FILE -d DIR`. */
+const UNZIP = WINDOWS ? 'command -v unzip >/dev/null || { unzip() { "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$3")" -C "$(cygpath -w "$5")"; }; export -f unzip; }; ' : '';
+
 /** Install a minimal TeX Live with realtime-tex's installer script, downloaded on its own (no
  * checkout needed). It installs into the extension's storage and writes the texlive.env that
  * processEnv reads. */
@@ -444,7 +448,7 @@ export async function installTexLive(ctx: vscode.ExtensionContext): Promise<void
     void vscode.window.showErrorMessage(`Could not download the TeX Live installer script: ${e instanceof Error ? e.message : String(e)}`);
     return;
   }
-  const ok = await runTask('Install TeX Live for rtex', dir, `set -e; cd ${sq(dir)}; bash scripts/install-texlive.sh`);
+  const ok = await runTask('Install TeX Live for rtex', dir, `set -e; ${UNZIP}cd ${sq(dir)}; bash scripts/install-texlive.sh`);
   if (ok) {
     if (cfg().get<string>('texliveBin', '')) await cfg().update('texliveBin', '', vscode.ConfigurationTarget.Global);
     void vscode.window.showInformationMessage('TeX Live is installed and will be used by the live preview.', 'Open Live Preview').then((p) => {

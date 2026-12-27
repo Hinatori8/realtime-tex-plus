@@ -325,7 +325,7 @@ export class PdfKeeper implements vscode.Disposable {
 
   private unsaved(main: string): vscode.TextDocument[] {
     const root = path.dirname(main) + path.sep;
-    return vscode.workspace.textDocuments.filter((d) => d.isDirty && d.uri.scheme === 'file' && (this.docs.get(main)?.files.has(nfc(d.fileName)) || (d.fileName.startsWith(root) && /\.(tex|bib|sty|cls)$/i.test(d.fileName) && !this.docs.get(main)?.files.size)));
+    return vscode.workspace.textDocuments.filter((d) => d.isDirty && d.uri.scheme === 'file' && existsSync(d.fileName) && (this.docs.get(main)?.files.has(nfc(d.fileName)) || (d.fileName.startsWith(root) && /\.(tex|bib|sty|cls)$/i.test(d.fileName) && !this.docs.get(main)?.files.size)));
   }
 
   private doc(main: string): Doc {

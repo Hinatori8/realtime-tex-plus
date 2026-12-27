@@ -1,6 +1,6 @@
 // What changes in the editor while a live preview runs: LaTeX Workshop's auto build is off
 // (buildPause.ts) and edited files are saved when typing pauses (autoSave.ts).
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { AutoSave } from './autoSave';
@@ -74,7 +74,8 @@ export class WhileLive implements vscode.Disposable {
 
   /** A document shown in a running preview was edited. */
   edited(doc: vscode.TextDocument): void {
-    if (doc.uri.scheme !== 'file' || !doc.isDirty) return;
+    // isDirty is not looked at yet: VS Code sets it after the event of the first edit
+    if (doc.uri.scheme !== 'file') return;
     // VS Code's own delayed auto save does the same
     if (vscode.workspace.getConfiguration('files', doc).get<string>('autoSave') === 'afterDelay') return;
     this.saver.edited(doc.uri.toString(), doc, cfg(doc.uri).get<number>('autoSaveDelay', 3000));
@@ -110,7 +111,8 @@ function installed(): boolean {
 }
 
 async function save(doc: vscode.TextDocument): Promise<void> {
-  if (doc.isClosed || !doc.isDirty) return;
+  // a file deleted meanwhile must not come back
+  if (doc.isClosed || !doc.isDirty || !existsSync(doc.fileName)) return;
   // like VS Code's delayed auto save, do not run formatters on a paragraph being written
   const tab = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
   if (tab instanceof vscode.TabInputText && tab.uri.toString() === doc.uri.toString()) {

@@ -62,7 +62,12 @@ jobs:
 
       - name: Install TeX Live
         if: steps.tl.outputs.cache-hit != 'true'
-        run: rtex/scripts/install-texlive.sh
+        run: |
+          # as "Install TeX Live" does (UNZIP in src/setup.ts)
+          if [ "$RUNNER_OS" = Windows ]; then
+            command -v unzip >/dev/null || { unzip() { "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$3")" -C "$(cygpath -w "$5")"; }; export -f unzip; }
+          fi
+          rtex/scripts/install-texlive.sh
 
       - name: Write env
         # texlive.env is a shell file; GITHUB_ENV wants bare NAME=value lines
