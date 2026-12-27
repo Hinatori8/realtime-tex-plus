@@ -14,6 +14,7 @@ import { pdfWords } from '../../webview/pdfText';
 import type { PreviewModel } from '../../webview/model';
 import type { HostToWebview, PdfWord } from '../../src/messages';
 import { handIn } from './handIn';
+import { pictures } from './pictures';
 import { clickEveryWord, stressDoc } from './stress';
 import { runTask, sq } from '../../src/setup';
 
@@ -126,8 +127,9 @@ async function steps(): Promise<void> {
     await vscode.commands.executeCommand(c).then(undefined, () => undefined);
   }
 
+  if (process.env.RTEX_E2E_ONLY) await useRelease(step);
+  if (process.env.RTEX_E2E_ONLY === 'pictures') return pictures(api, folder, waitFor);
   if (process.env.RTEX_E2E_ONLY === 'hand-in') {
-    await useRelease(step);
     await handIn(api, folder, step, waitFor);
     return console.log(`[e2e] all ${steps.length} steps passed`);
   }

@@ -12,8 +12,10 @@ async function main(): Promise<void> {
   const tlbin = process.env.RTEX_E2E_TEXLIVE_BIN ?? '';
   if (!server) throw new Error('set RTEX_E2E_SERVER to the rtex binary');
   const work = mkdtempSync(path.join(os.tmpdir(), 'rtex-e2e-'));
-  const workspace = path.join(work, 'project');
-  cpSync(path.join(root, 'test', 'e2e', 'fixture'), workspace, { recursive: true });
+  const workspace = path.join(work, 'report');
+  const pictures = process.env.RTEX_E2E_ONLY === 'pictures';
+  if (pictures) mkdirSync(workspace);
+  else cpSync(path.join(root, 'test', 'e2e', 'fixture'), workspace, { recursive: true });
   const userData = path.join(work, 'user-data');
   mkdirSync(path.join(userData, 'User'), { recursive: true });
   writeFileSync(
@@ -21,7 +23,10 @@ async function main(): Promise<void> {
     JSON.stringify({
       'realtimeTex.serverPath': server,
       'realtimeTex.texliveBin': tlbin,
-      'realtimeTex.language': 'en',
+      'realtimeTex.language': pictures ? 'ja' : 'en',
+      ...(pictures ? { 'window.newWindowDimensions': 'maximized', 'editor.minimap.enabled': false, 'editor.wordWrap': 'on', 'editor.fontSize': 14, 'workbench.colorTheme': 'Default Dark Modern' } : {}),
+      'chat.disableAIFeatures': true,
+      'workbench.secondarySideBar.defaultVisibility': 'hidden',
       'workbench.startupEditor': 'none',
       'security.workspace.trust.enabled': false,
       'window.zoomLevel': 0,
