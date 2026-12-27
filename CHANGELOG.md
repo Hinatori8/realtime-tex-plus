@@ -3,6 +3,13 @@
 This is the changelog of Realtime TeX Plus, an unofficial fork. Versions 0.0.x are those of the
 original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin).
 
+## 0.2.2
+
+- 「PDF 古い」などの表示をやめ、ボタンの文字を常に **「提出前チェック」** にしました。プレビューが古いように見えてしまうためです。PDFファイルの状態は、印の色と、カーソルを合わせたときの説明で分かります。
+- 打っている途中は、黄色の警告を出しません。自動で更新されないときだけ黄色になります。
+
+English: the PDF button always reads Check Before Handing In; its mark is green when the PDF file is current and yellow only when there is something to look at.
+
 ## 0.2.1
 
 - **はじめて使うときの案内を、日本語で分かりやすくしました。** 準備の一覧は「やること」と「準備できているもの」に分かれ、次に選ぶ行が一番上に出ます。Enterを押すだけで進めます。
