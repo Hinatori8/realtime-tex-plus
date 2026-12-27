@@ -3,6 +3,14 @@
 This is the changelog of Realtime TeX Plus, an unofficial fork. Versions 0.0.x are those of the
 original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin).
 
+## 0.2.1
+
+- **はじめて使うときの案内を、日本語で分かりやすくしました。** 準備の一覧は「やること」と「準備できているもの」に分かれ、次に選ぶ行が一番上に出ます。Enterを押すだけで進めます。
+- 「使い始める」の画面を、4つの手順に整理しました。
+- 2025年以前の TeX Live は、「準備できている」とは表示しません（ライブ表示には2026以降が必要です）。
+
+English: the setup list and the Get Started page say what to do next, first in the list; an older TeX Live is no longer called ready.
+
 ## 0.2.0
 
 - **新しい版を知らせます。** オンラインのとき1日1回GitHubを確認し、新しい版があれば通知します。「更新する」を押すと、ダウンロードして確認し、インストールします。止めるには `realtimeTex.extensionUpdateCheck` を `off` にします。

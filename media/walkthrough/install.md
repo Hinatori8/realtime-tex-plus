@@ -1,15 +1,11 @@
-# Installing rtex
+# 組版エンジン（rtex）を入れる
 
-**Install rtex** downloads the prebuilt engine of the latest [realtime-tex release](https://github.com/HenryXiaoYang/realtime-tex/releases) for your platform (Linux, macOS or Windows; a few MB), checks its SHA-256 and unpacks it into VS Code's extension storage. The extension then finds it by itself, so you don't need to change any settings.
+**「エンジンを入れる」** を押すと、[作者の配布元](https://github.com/HenryXiaoYang/realtime-tex/releases)からお使いのパソコン用のものをダウンロードし、正しいファイルか確かめてから入れます。設定を変える必要はありません。
 
-**Build from source instead:** **Realtime TeX: Install rtex (Build from Source)** clones `realtime-tex` `main` and runs
+右下に「rtex … が入りました」と出たら完了です。
 
-```
-cargo build --release -p rtex-cli
-```
+---
 
-in a terminal you can watch (on Windows, in Git Bash). It needs Rust and takes a few minutes. Set **Realtime TeX: Install From** to `source` to make that the default.
+**Install rtex** downloads the engine for your computer from its author's releases and checks its SHA-256. No settings to change.
 
-Already have rtex? Use **Locate the rtex binary** and select it (`bin/rtex` of a release, `target/release/rtex` of a build; `.exe` on Windows).
-
-**Keeping it current:** the extension checks for a newer rtex once a day and offers to update (a new release, or new commits on `main` for a source build). Run **Realtime TeX: Update rtex Engine** any time, or set **Realtime TeX: Update Check** to `auto` or `off`.
+To build it yourself, run **Realtime TeX: Install rtex (Build from Source)** (needs [Rust](https://rustup.rs)). To use one you have, run **Realtime TeX: Locate rtex Binary…**.

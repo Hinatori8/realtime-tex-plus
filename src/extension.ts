@@ -239,6 +239,7 @@ function updateUi(): void {
   const s = session();
   statusBar.update(s?.status, !!ed && isTexDocument(ed.document));
   void vscode.commands.executeCommand('setContext', 'realtimeTex.running', !!s?.running);
+  void vscode.commands.executeCommand('setContext', 'realtimeTex.engineReady', !!resolveServer(ctx));
   void whileLive?.changed();
 }
 

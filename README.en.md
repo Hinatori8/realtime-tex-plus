@@ -35,7 +35,12 @@ then run **Extensions: Install from VSIX…** in VS Code. Uninstall the original
 
 1. Open a folder with a LaTeX project and a `.tex` file in it.
 2. Press **Ctrl+Alt+V** (**Cmd+Alt+V** on a Mac) and type.
-3. If something is missing, the preview says so and offers to install it.
+3. The first time, the preview says that the engine is missing: press the blue button, **Install rtex**. The other buttons are for special cases.
+
+If the setup list opens (**Realtime TeX: Check Setup**), select only the rows under **To do**; the ones with a check mark are ready.
+
+![The preview without an engine: press the blue button](docs/install-engine.png)
+
 
 | | |
 |---|---|

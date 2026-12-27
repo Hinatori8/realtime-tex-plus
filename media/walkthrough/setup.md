@@ -1,9 +1,12 @@
-# What Realtime TeX Plus needs
+# 一覧の見方
 
-| | |
+| 出ているもの | することは |
 |---|---|
-| **Operating system** | Linux, macOS or Windows. |
-| **LuaLaTeX** | TeX Live 2026 or newer. The setup check can install a minimal TeX Live for you. |
-| **rtex** | The engine from [realtime-tex](https://github.com/HenryXiaoYang/realtime-tex). One click downloads it (building it yourself needs [Rust](https://rustup.rs)). |
+| **組版エンジン（rtex）** が「やること」にある | その行を選ぶ。自動で入ります |
+| **LuaLaTeX（TeX Live）** が「やること」にある | その行を選び、TeX Live 2026 を入れるか、場所を指定する |
+| **準備できているもの** | 何もしなくてよい |
+| **ライブプレビューを開く** が一番上にある | 全部そろっています。選ぶとプレビューが開きます |
 
-**Check Setup** tests each item and offers a fix for anything that is missing.
+---
+
+Needed: the **rtex** engine and **LuaLaTeX** of TeX Live 2026 or newer. Select the rows under **To do**; the others are ready.
