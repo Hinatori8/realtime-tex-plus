@@ -1,0 +1,61 @@
+name: Probe
+on: {push: {branches: [probe-windows]}}
+jobs:
+  p:
+    runs-on: windows-latest
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check out realtime-tex
+        uses: actions/checkout@v5
+        with:
+          repository: HenryXiaoYang/realtime-tex
+          ref: 5837ebc0f656d0d3e9530d8e1e4e35d6bf4800c7
+          path: rtex
+
+      - name: Cache TeX Live
+        id: tl
+        uses: actions/cache@v4
+        with:
+          path: rtex/build/texlive
+          key: texlive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rtex/scripts/install-texlive.sh', 'rtex/scripts/texlive.profile') }}
+
+      - name: Install TeX Live
+        if: steps.tl.outputs.cache-hit != 'true'
+        run: |
+          # as "Install TeX Live" does (UNZIP in src/setup.ts)
+          if [ "$RUNNER_OS" = Windows ]; then
+            command -v unzip >/dev/null || { unzip() { "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$3")" -C "$(cygpath -w "$5")"; }; export -f unzip; }
+          fi
+          rtex/scripts/install-texlive.sh
+
+      - name: Write env
+        # texlive.env is a shell file; GITHUB_ENV wants bare NAME=value lines
+        run: |
+          rtex/scripts/install-texlive.sh > /dev/null
+          grep -v '^export PATH=' rtex/build/texlive.env | sed -e 's/^export //' -e 's/"//g' >> "$GITHUB_ENV"
+          bin="$PWD/rtex/build/texlive/bin/windows"
+          server="$PWD/rtex/target/release/rtex"
+          if [ "$RUNNER_OS" = Windows ]; then bin="$(cygpath -w "$bin")"; server="$(cygpath -w "$server.exe")"; fi
+          echo "RTEX_E2E_TEXLIVE_BIN=$bin" >> "$GITHUB_ENV"
+          echo "RTEX_E2E_SERVER=$server" >> "$GITHUB_ENV"
+          echo "RTEX_E2E_OUT=$RUNNER_TEMP/shots" >> "$GITHUB_ENV"
+
+      - name: Probe
+        run: |
+          export PATH="$(cygpath -u "$RTEX_E2E_TEXLIVE_BIN"):$PATH"
+          cat > p.mjs <<'J'
+          import {spawnSync} from 'child_process';import fs from 'fs';import path from 'path';
+          const tex='\\documentclass{article}\\usepackage[backend=biber]{biblatex}\\addbibresource{ref.bib}\\begin{document}\\cite{k}\\printbibliography\\end{document}';
+          console.log('codepage',spawnSync('cmd',['/c','chcp']).stdout.toString());
+          for(const [dir,job,outd] of [['a','main','out'],['日本','main','out'],['a2','日本','out'],['a3','é','out'],['é','main','out'],['a4','main','é'],['a5','main','日本']]){
+            const d=path.resolve('w',dir);fs.mkdirSync(path.join(d,outd),{recursive:true});fs.writeFileSync(d+'/'+job+'.tex',tex);fs.writeFileSync(d+'/ref.bib','@book{k,author={A B},title={T},year={2000}}');
+            const l=spawnSync('lualatex',['-interaction=nonstopmode','-output-directory='+outd,job+'.tex'],{cwd:d});
+            const abs=path.join(d,outd).replace(/\\/g,'/');
+            const b=spawnSync('biber',['--output-directory='+abs,job],{cwd:d,env:{...process.env,BIBINPUTS:d+';'+abs+';'}});
+            console.log('==',JSON.stringify([dir,job,outd]),'tex',l.status,'bcf',fs.existsSync(abs+'/'+job+'.bcf'),'biber',b.status,'bbl',fs.existsSync(abs+'/'+job+'.bbl'),fs.readdirSync(abs).join(' '));
+            if(b.status) console.log(b.stdout.toString().slice(0,900),b.stderr.toString().slice(0,300));
+          }
+          J
+          node p.mjs
