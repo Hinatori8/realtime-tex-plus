@@ -5,7 +5,7 @@ import { check, verdict } from '../src/check';
 import { setLang, tr } from '../src/i18n';
 import { JA } from '../src/ja';
 import { readSources, relevant } from '../src/sources';
-import { errorRange, explainJa } from '../src/texHelp';
+import { errorLine, errorRange, explainJa, shownContext } from '../src/texHelp';
 import { flaws, parseLog } from '../src/texLog';
 import { visible } from '../src/visible';
 
@@ -99,6 +99,17 @@ test('where in the line an error is', () => {
   assert.equal(at('  x = 1  ', 'Something else'), 'x = 1');
   assert.deepEqual(errorRange('', 'x', null), [0, 1]);
   assert.match(explainJa('Bad space factor (0).')!, /空行/);
+});
+
+test('the line of an error of a live compile', () => {
+  const lines = ['a', 'b \\nrm{x}', 'c', 'd \\nrm{y}'];
+  const undef = 'Undefined control sequence';
+  assert.equal(errorLine(lines, 11, undef, '<recently read> \\nrm \n\nl.8 \\loop\\rtexstep\\repeat'), 3);
+  assert.equal(errorLine(lines, 1, undef, '\\nrm'), 1);
+  assert.equal(errorLine(lines, 3, 'Missing $ inserted', null), 2);
+  assert.equal(errorLine(['only'], 9, 'Missing $ inserted', null), 0);
+  assert.equal(shownContext('<recently read> \\nrm \n\nl.8 \\loop\\rtexstep'), '<recently read> \\nrm ');
+  assert.equal(shownContext(null), undefined);
 });
 
 test('every Japanese text keeps the placeholders of the English one', () => {

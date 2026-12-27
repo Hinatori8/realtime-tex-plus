@@ -536,9 +536,6 @@ ${eq('&=')}^2 \\
     await insertAfter(main, 'A second paragraph refers', ' quickly');
     await waitFor('a fast update from the downloaded rtex', () => sr.status.lastFastMs !== undefined, 30000);
     step(`downloaded rtex typesets live (${sr.status.lastFastMs!.toFixed(2)} ms)`);
-    api.panel()!.panel.dispose();
-    // 12. handing in, with the engine users have
-    await handIn(api, folder, step, waitFor);
   } finally {
     await undo();
   }

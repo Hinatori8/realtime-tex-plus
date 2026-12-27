@@ -9,7 +9,7 @@ import { buildDirFor, debugDir, engineArgs, errorDelayMs, exportPathFor, process
 import { ShadowText } from './edits';
 import { ErrorDelay } from './errorDelay';
 import { getLang, tr } from './i18n';
-import { errorRange, explainJa } from './texHelp';
+import { errorLine, errorRange, explainJa, shownContext } from './texHelp';
 import { LiveGutter } from './gutter';
 import type { LiveMark } from './liveMarks';
 import type { ImageDirs } from './resources';
@@ -49,6 +49,9 @@ export type SessionOutput =
   | { kind: 'reveal'; target: PreviewTarget; force: boolean }
   | { kind: 'reset' }
   | { kind: 'banner'; text: string | null; level?: 'info' | 'warn' | 'error'; actions?: Action[] };
+
+/** An error of a live compile, with the unit it is in. */
+type LiveError = RtexDiagnostic & { unit?: number };
 
 const ACTIONS = {
   get showLog(): Action {
@@ -94,8 +97,8 @@ export class Session implements vscode.Disposable {
   private bgDiagnosticsThisPass = false;
   private diags = new Map<string, RtexDiagnostic[]>();
   /** Errors of live compiles, shown once typing pauses. */
-  private readonly liveErrors = new ErrorDelay<RtexDiagnostic>(
-    (items) => this.setDiagnostics('live', items),
+  private readonly liveErrors = new ErrorDelay<LiveError>(
+    (items) => void this.showLive(items),
     () => errorDelayMs(vscode.Uri.file(this.sourceFile)),
   );
   private exports = new Map<number, (ev: PdfExportedEvent) => void>();
@@ -307,6 +310,7 @@ export class Session implements vscode.Disposable {
     this.removeWrapper();
     this.gutter.dispose();
     this.liveErrors.cancel();
+    this.liveShown++;
     this.diagnostics.clear();
     clearTimeout(this.pendingTimer);
     this.outputEmitter.dispose();
@@ -568,7 +572,7 @@ export class Session implements vscode.Disposable {
           // blanking the paragraph. While typing, every intermediate state that does not
           // parse would otherwise flash the block away and back.
           this.statusValue.lastFastMs = ev.timing.total_us / 1000;
-          this.liveErrors.update(ev.diagnostics);
+          this.liveErrors.update(ev.diagnostics.map((d) => ({ ...d, unit: ev.par_id })));
           break;
         }
         this.statusValue.lastFastMs = ev.timing.total_us / 1000;
@@ -584,7 +588,7 @@ export class Session implements vscode.Disposable {
         this.outputEmitter.fire({ kind: 'paragraph', ev });
         this.gutter.state.observed([ev.par_id], true);
         this.gutter.refresh();
-        this.liveErrors.update(ev.diagnostics);
+        this.liveErrors.update(ev.diagnostics.map((d) => ({ ...d, unit: ev.par_id })));
         if (ev.pagination_stale || ev.reasons.length) {
           this.statusValue.lastBackgroundReason = ev.reasons.includes('inserts') ? tr('footnote text is placed with the page') : tr('the paragraph changed its number of lines');
           this.setPending(true);
@@ -628,7 +632,7 @@ export class Session implements vscode.Disposable {
     if (!this.bgDiagnosticsThisPass) this.setDiagnostics('background', []);
     this.bgDiagnosticsThisPass = false;
     this.liveErrors.cancel();
-    this.setDiagnostics('live', []);
+    void this.showLive([]);
     const keepFromRevision = ev.convergence.state === 'Stale' ? ev.convergence.pending_since : null;
     this.layoutVersion = ev.versions.layout_version;
     // rtex copies every installed layout to bg/layout-<version>.pdf and keeps the current and
@@ -705,6 +709,29 @@ export class Session implements vscode.Disposable {
     return undefined;
   }
 
+  private liveShown = 0;
+
+  /** Show the errors of the newest live compile where they are in the files. */
+  private async showLive(items: LiveError[]): Promise<void> {
+    const n = ++this.liveShown;
+    if (!items.length) return this.setDiagnostics('live', []);
+    const placed = await Promise.all(items.map((d) => this.placeError(d)));
+    if (n === this.liveShown && !this.disposed) this.setDiagnostics('live', placed);
+  }
+
+  /** A live compile knows the edited unit and a line in it, not the file. */
+  private async placeError(d: LiveError): Promise<RtexDiagnostic> {
+    if (d.unit === undefined || d.file) return d;
+    for (const [rel, shadow] of this.shadows) {
+      const span = (await this.spans(rel)).find((s) => s.id === d.unit);
+      if (!span) continue;
+      const [from, to] = [shadow.utf16Offset(span.range.start), shadow.utf16Offset(span.range.end)];
+      const first = shadow.text.slice(0, from).split('\n').length;
+      return { ...d, file: rel, line: first + errorLine(shadow.text.slice(from, to).trimEnd().split('\n'), d.line, d.message, d.context) };
+    }
+    return d;
+  }
+
   private setDiagnostics(source: string, items: RtexDiagnostic[]): void {
     this.diags.set(source, items);
     const byFile = new Map<string, vscode.Diagnostic[]>();
@@ -723,7 +750,7 @@ export class Session implements vscode.Disposable {
         const text = this.lineText(file, line);
         const [from, to] = text === undefined ? [0, 1000] : errorRange(text, d.message, d.context);
         const help = getLang() === 'ja' && sev === vscode.DiagnosticSeverity.Error ? explainJa(d.message) : undefined;
-        const diag = new vscode.Diagnostic(new vscode.Range(line, from, line, to), `${help ? `${help} — ` : ''}${d.message}${d.context ? `\n${d.context}` : ''}`, sev);
+        const diag = new vscode.Diagnostic(new vscode.Range(line, from, line, to), `${help ? `${help} — ` : ''}${d.message}${shownContext(d.context) ? `\n${shownContext(d.context)}` : ''}`, sev);
         diag.source = 'LaTeX';
         if (!byFile.has(file)) byFile.set(file, []);
         byFile.get(file)!.push(diag);

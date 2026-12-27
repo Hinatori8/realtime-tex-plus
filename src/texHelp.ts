@@ -1,14 +1,13 @@
 // LaTeX's error messages made easier: where in the line, and what to do. Pure module.
 
-/** The part of `line` an error is about, as [start, end): the command or name LaTeX names, else
- * the line without its indentation. */
-export function errorRange(line: string, message: string, context: string | null | undefined): [number, number] {
+/** Where `line` has the command or name LaTeX names in an error, as [start, end). */
+function named(line: string, message: string, context: string | null | undefined): [number, number] | undefined {
   const at = (s: string | undefined): [number, number] | undefined => {
     const i = s ? line.lastIndexOf(s) : -1;
     return i < 0 ? undefined : [i, i + s!.length];
   };
-  const named = /(?:Environment|File|environment) [`']?([^\s'`]+)'? (?:undefined|not found)/.exec(message);
-  let r = at(named?.[1]);
+  const name = /(?:Environment|File|environment) [`']?([^\s'`]+)'? (?:undefined|not found)/.exec(message);
+  let r = at(name?.[1]);
   if (!r && /Undefined control sequence|while scanning|was complete|Misplaced|allowed only in math/.test(message)) {
     const said = [...`${message}\n${context ?? ''}`.matchAll(/\\[A-Za-z@]+/g)].map((m) => m[0]).filter((c) => c !== '\\par');
     for (const c of said.reverse()) {
@@ -19,10 +18,32 @@ export function errorRange(line: string, message: string, context: string | null
       }
     }
   }
+  return r;
+}
+
+/** The part of `line` an error is about, as [start, end): what LaTeX names, else the line
+ * without its indentation. */
+export function errorRange(line: string, message: string, context: string | null | undefined): [number, number] {
+  const r = named(line, message, context);
   if (r) return r;
   const start = line.length - line.trimStart().length;
   const end = line.trimEnd().length;
   return end > start ? [start, end] : [0, Math.max(1, line.length)];
+}
+
+/** The line (from 0) of the edited part `lines` an error is about. A live compile counts its lines
+ * (`line`, from 1) in a run of its own, so the number can be past the part: what LaTeX names
+ * decides, and the nearest line that has it. */
+export function errorLine(lines: readonly string[], line: number | null | undefined, message: string, context: string | null | undefined): number {
+  const said = Math.min(Math.max(0, (line ?? 1) - 1), lines.length - 1);
+  const has = lines.map((l, i) => (named(l, message, context) ? i : -1)).filter((i) => i >= 0);
+  return has.sort((a, b) => Math.abs(a - said) - Math.abs(b - said))[0] ?? said;
+}
+
+/** The lines TeX shows with an error, without those of the engine's own loop. */
+export function shownContext(context: string | null | undefined): string | undefined {
+  const lines = (context ?? '').split('\n').filter((l) => l.trim() && !/\\rtex/.test(l));
+  return lines.length ? lines.join('\n') : undefined;
 }
 
 const JA: [RegExp, string][] = [

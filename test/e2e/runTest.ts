@@ -13,6 +13,8 @@ async function main(): Promise<void> {
   if (!server) throw new Error('set RTEX_E2E_SERVER to the rtex binary');
   const work = mkdtempSync(path.join(os.tmpdir(), 'rtex-e2e-'));
   const workspace = path.join(work, 'report');
+  // the full suite deletes files right after closing their preview: nothing may be saved or built then
+  const full = !process.env.RTEX_E2E_ONLY;
   const pictures = process.env.RTEX_E2E_ONLY === 'pictures';
   if (pictures) mkdirSync(workspace);
   else cpSync(path.join(root, 'test', 'e2e', 'fixture'), workspace, { recursive: true });
@@ -25,6 +27,7 @@ async function main(): Promise<void> {
       'realtimeTex.texliveBin': tlbin,
       'realtimeTex.language': pictures ? 'ja' : 'en',
       ...(pictures ? { 'window.newWindowDimensions': 'maximized', 'editor.minimap.enabled': false, 'editor.wordWrap': 'on', 'editor.fontSize': 14, 'workbench.colorTheme': 'Default Dark Modern' } : {}),
+      ...(full ? { 'realtimeTex.autoSaveDelay': 0, 'realtimeTex.pdf.onClose': false, 'realtimeTex.pdf.delay': 0, 'realtimeTex.pdf.interval': 0 } : {}),
       'chat.disableAIFeatures': true,
       'workbench.secondarySideBar.defaultVisibility': 'hidden',
       'workbench.startupEditor': 'none',

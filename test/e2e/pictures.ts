@@ -71,6 +71,13 @@ export async function pictures(api: Api, folder: string, waitFor: Wait): Promise
   const s = api.session()!;
   const settled = () => waitFor('the layout', () => s.status.phase === 'live' && s.model.hasLayout && s.status.convergence?.state === 'Converged' && !s.status.pending, 240000);
   await settled();
+  let state = '';
+  const poll = setInterval(() => void api.pdf(main).then((x) => (state = x.state), () => undefined), 500);
+  const pdf = (want: string) => waitFor(`the PDF to be ${want}`, () => state === want, 240000);
+  await vscode.workspace.getConfiguration('realtimeTex').update('pdf.delay', 2, vscode.ConfigurationTarget.Global);
+  await replace('初期残差を求める', '初期残差を計算する');
+  await replace('初期残差を計算する', '初期残差を求める');
+  await pdf('current');
   await sleep(2500);
   await run('notifications.clearAll');
 
@@ -89,7 +96,8 @@ export async function pictures(api: Api, folder: string, waitFor: Wait): Promise
   film.stdin!.write('q');
   await new Promise((r) => film.once('exit', r));
   await settled();
-  await sleep(1500);
+  await pdf('current');
+  await sleep(2500);
   await shot('live.png');
 
   // 2. a matrix as a table
@@ -97,6 +105,10 @@ export async function pictures(api: Api, folder: string, waitFor: Wait): Promise
   (await show()).selection = new vscode.Selection(m, m);
   await run('realtimeTex.editMatrix');
   await sleep(6000);
+  await replace('0 & 1 & 4', '0 & 1 & 5');
+  await run('realtimeTex.editMatrix');
+  await settled();
+  await sleep(3000);
   await run('notifications.clearAll');
   await shot('matrix.png');
   await run('workbench.action.closePanel');
@@ -105,7 +117,10 @@ export async function pictures(api: Api, folder: string, waitFor: Wait): Promise
   await replace('残差ノルムは', '残差ノルム $\\nrm{\\bm{r}_k}$ は');
   await waitFor('the error', () => vscode.languages.getDiagnostics(doc.uri).some((d) => d.severity === vscode.DiagnosticSeverity.Error), 60000);
   await run('workbench.actions.view.problems');
-  await show();
+  const bad = at('\\nrm');
+  const e3 = await show();
+  e3.selection = new vscode.Selection(bad, bad);
+  e3.revealRange(new vscode.Range(bad, bad), vscode.TextEditorRevealType.InCenter);
   await sleep(4000);
   await run('notifications.clearAll');
   await shot('error.png');
@@ -116,13 +131,8 @@ export async function pictures(api: Api, folder: string, waitFor: Wait): Promise
   await replace('とは限らない。', 'とは限らない（第\\ref{sec:kekka}節）。\n\nTODO: 収束のグラフを入れる');
   await settled();
   await run('realtimeTex.check', main);
-  let state = '';
-  const poll = setInterval(() => void api.pdf(main).then((x) => (state = x.state), () => undefined), 500);
-  try {
-    await waitFor('the check', () => state === 'flaws', 240000);
-  } finally {
-    clearInterval(poll);
-  }
+  await pdf('flaws');
+  clearInterval(poll);
   await show();
   await sleep(4000);
   await run('notifications.clearAll');

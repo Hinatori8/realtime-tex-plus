@@ -74,6 +74,14 @@ export async function handIn(api: Api, folder: string, step: (s: string) => void
     step('while live: the edit was saved and the PDF made again on its own');
 
     await cfg.update('pdf.delay', 0, vscode.ConfigurationTarget.Global);
+    await change('直した段落', '直した $\\nrm{x}$ 段落');
+    const errors = () => vscode.languages.getDiagnostics(doc.uri).filter((d) => d.severity === vscode.DiagnosticSeverity.Error);
+    await waitFor('the error', () => errors().length > 0, 60000);
+    const marked = doc.getText(errors()[0].range);
+    if (marked !== '\\nrm') throw new Error(`the error is shown at "${marked}", line ${errors()[0].range.start.line + 1}`);
+    await change('直した $\\nrm{x}$ 段落', '直した段落');
+    await waitFor('the error to go', () => !errors().length, 60000);
+    step('while live: an error is marked at the command it is about');
     await change('直した段落', '閉じる前に直した段落');
     await reach('stale', 20000);
     api.panel()!.panel.dispose();
