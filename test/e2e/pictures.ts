@@ -1,4 +1,4 @@
-// Takes the pictures of the READMEs in a real VS Code with the real engine (pictures.yml):
+// Takes the pictures of the READMEs in a real VS Code with the real engine (pictures.yml);
 // needs ImageMagick, ffmpeg and a display.
 import { execFile, spawn } from 'child_process';
 import { mkdirSync, writeFileSync } from 'fs';

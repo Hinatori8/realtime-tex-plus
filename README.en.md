@@ -17,7 +17,7 @@ Please report problems of this fork [here](https://github.com/Hinatori8/realtime
 ## What this fork adds
 
 - **Check Before Handing In** makes the PDF again and lists ??, missing characters, forgotten notes, lines in the margin and a failed bibliography.
-- **The PDF file stays current**: built in the background while you write (Biber included) and when the preview closes. The status bar says whether it shows the current text.
+- **The PDF file stays current**: built in the background while you write (Biber included) and when the preview closes. The mark on the check button says whether it shows the current text.
 - **Edit Matrix as a Table**, with paste from a spreadsheet or MATLAB.
 - **Errors are marked at the command they are about**, and half-typed commands do not flash them; edited files are saved by themselves; LaTeX Workshop's auto build pauses while the preview runs and comes back afterwards.
 - **Japanese interface.** It is the default: set `realtimeTex.language` to `en` (or `auto`) and reload the window for English.
@@ -62,7 +62,7 @@ characters of the system's language; use letters and digits if the bibliography 
 | **Links** | Click a link made by `hyperref` (`\href`, `\url`, `\ref`, a table of contents entry, …) to open it or jump within the document. Use the mouse back button to return after an internal jump (up to 50 positions). Links match the displayed layout; a link inside a paragraph you are editing reappears when the full compile catches up. |
 | **Jump to source** | Double-click (or Ctrl/Cmd+click) a word in the preview: the cursor lands on that character in the source. |
 | **Zoom** | Ctrl + mouse wheel, Ctrl + = / − / 0 |
-| **PDF state** | Whether `main.pdf` shows the text as it is now. Click it (or **Ctrl+Alt+E**) for **Check Before Handing In**. |
+| **Check Before Handing In** | Makes `main.pdf` again and checks it (also **Ctrl+Alt+E**). Its mark is green when the file shows the text as it is now, and yellow when there is something to look at. |
 | **Edit matrix** | **Ctrl+Alt+M** (**Cmd+Alt+M**) in or next to a matrix opens it as a table. |
 | **Errors** | LaTeX errors and warnings appear in the Problems panel and as squiggles. |
 

@@ -598,7 +598,7 @@
           {
             "id": "export",
             "title": "4. 提出前に確かめる (Hand in)",
-            "description": "画面下の **「PDF …」** を押すと、PDFを作り直して ?? や消し忘れを探します。\nMakes the PDF again and looks for ?? and forgotten notes.\n[提出前チェック / Check](command:realtimeTex.check)",
+            "description": "画面下の **「提出前チェック」** を押すと、PDFを作り直して ?? や消し忘れを探します。\nMakes the PDF again and looks for ?? and forgotten notes.\n[提出前チェック / Check](command:realtimeTex.check)",
             "media": {
               "markdown": "media/walkthrough/export.md"
             },

@@ -35,7 +35,9 @@ export interface PdfInfo {
   building: boolean;
   text: string;
   tooltip: string;
-  tone: 'ok' | 'busy' | 'look' | 'warn';
+  /** The button always reads the same; this is its mark. `calm`: nothing to do about the file now,
+   * such as while typing, when it is made again by itself. */
+  tone: 'ok' | 'calm' | 'look' | 'warn';
   unsaved: boolean;
 }
 
@@ -219,10 +221,10 @@ export class PdfKeeper implements vscode.Disposable {
       this.item.hide();
       return;
     }
-    const icon = { ok: '$(check)', busy: '$(sync~spin)', look: '$(warning)', warn: '$(warning)' }[info.tone];
-    this.item.text = `${icon} ${info.text}`;
-    this.item.tooltip = `${path.basename(exportPathFor(info.main))}\n${info.tooltip}`;
-    this.item.accessibilityInformation = { label: `${info.text}. ${info.tooltip}` };
+    const icon = { ok: '$(check)', calm: '$(checklist)', look: '$(warning)', warn: '$(warning)' }[info.tone];
+    this.item.text = `${icon} ${tr('Check Before Handing In')}`;
+    this.item.tooltip = `${info.text}\n${info.tooltip}`;
+    this.item.accessibilityInformation = { label: `${tr('Check Before Handing In')}. ${info.text}. ${info.tooltip}` };
     this.item.backgroundColor = info.tone === 'warn' ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
     this.item.color = info.tone === 'look' ? new vscode.ThemeColor('editorWarning.foreground') : undefined;
     this.item.show();
@@ -239,25 +241,38 @@ export class PdfKeeper implements vscode.Disposable {
       d.unasked++;
     }
     const show = (text: string, tooltip: string, tone: PdfInfo['tone']): PdfInfo => ({ main, state, building, text: tr(text), tooltip, tone, unsaved: why === 'unsaved' });
-    if (building && state !== 'current') return show('PDF: updating…', tr('Updating {0}…', path.basename(exportPathFor(main))), 'busy');
+    if (building && state !== 'current') return show('PDF file: updating…', tr('Updating {0}…', path.basename(exportPathFor(main))), 'calm');
     switch (state) {
       case 'current':
-        return show('PDF: up to date', tr('The PDF file shows the text as it is now. Click for the check before handing it in.'), 'ok');
+        return show('PDF file: up to date', tr('The PDF file shows the text as it is now. Click for the check before handing it in.'), 'ok');
       case 'other':
-        return show('PDF: not checked', tr('The PDF file is as new as the text, but another tool made it. Click to check it for ?? and errors.'), 'look');
+        return show('PDF file: not checked', tr('The PDF file is as new as the text, but another tool made it. Click to check it for ?? and errors.'), 'calm');
       case 'flaws':
-        return show('PDF: check it', tr('The PDF file is current, but {0} place(s) print as ?? or are missing. Click to see them.', last?.flaws ?? 0), 'look');
+        return show('PDF file: check it', tr('The PDF file is current, but {0} place(s) print as ?? or are missing. Click to see them.', last?.flaws ?? 0), 'look');
       case 'problems':
-        return show('PDF: has errors', tr('The PDF file is current, but LaTeX reported errors or unsettled references. Click to see them.'), 'warn');
+        return show('PDF file: has errors', tr('The PDF file is current, but LaTeX reported errors or unsettled references. Click to see them.'), 'warn');
       case 'bibliography':
-        return show('PDF: old bibliography', tr('Biber or BibTeX failed, so the bibliography in the PDF file is not current. Click for details.'), 'warn');
+        return show('PDF file: bibliography not updated', tr('Biber or BibTeX failed, so the bibliography in the PDF file is not current. Click for details.'), 'warn');
       case 'failed':
-        return show('PDF: failed', failure(last?.reason) ?? tr('The PDF could not be made from the text as it is now, so the file is from before. Click for the reason.'), 'warn');
+        return show('PDF file: failed', failure(last?.reason) ?? tr('The PDF could not be made from the text as it is now, so the file is from before. Click for the reason.'), 'warn');
       case 'stale':
-        return show('PDF: OUT OF DATE', tr('The text was changed after the PDF file was made. Do not hand it in yet: click to update it.'), 'warn');
+        // while typing in a live preview this is the normal state, not something to look at
+        if (this.updatesItself(main, why)) return show('PDF file: updates soon', tr('The preview shows the text as it is now. {0} in the folder gets the last changes by itself shortly after you stop typing. Click to update it now.', path.basename(exportPathFor(main))), 'calm');
+        return show('PDF file: not updated', tr('The preview is not affected. {0} in the folder, the file to hand in, does not have the last changes yet. Click to update it.', path.basename(exportPathFor(main))), 'warn');
       case 'missing':
-        return show('PDF: none yet', tr('There is no PDF file of this document. Click to make it.'), 'look');
+        return show('PDF file: none yet', tr('There is no PDF file of this document. Click to make it.'), 'calm');
     }
+  }
+
+  /** Whether the regular build (`look`) will bring the PDF of `main` up to date without a click. */
+  private updatesItself(main: string, why: Why | undefined): boolean {
+    const s = this.sessions().find((x) => x.mainFile === main && x.running && !x.preview);
+    const c = cfg(vscode.Uri.file(main));
+    const delay = c.get<number>('pdf.delay', 20) * 1000;
+    if (!s || delay <= 0 || s.status.errorCount > 0) return false;
+    if (why === 'unsaved' && c.get<number>('autoSaveDelay', 3000) <= 0) return false;
+    // had it worked, it would be done by now
+    return Date.now() - this.doc(main).lastEdit < delay + 60_000;
   }
 
   /** The main file of what the user looks at: a .tex file, a PDF of a document, or the preview. */
