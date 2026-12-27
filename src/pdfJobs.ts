@@ -80,6 +80,10 @@ export function bibliographyFailed(texLog: string, blg: string): boolean {
   return /Please \(re\)run (?:Biber|BibTeX) on the file/.test(texLog) || /^\[\d+\] \S+ ERROR - /m.test(blg) || /^I couldn't open database file/m.test(blg);
 }
 
+/** Reason of a failure: LaTeX reported errors here, and a PDF of the same text by another tool
+ * exists. A document this engine cannot typeset (upLaTeX) keeps its good PDF. */
+export const KEPT = 'kept';
+
 /** Reason of a failed bibliography: Biber could not open a file because of its name. */
 export const NAMES = 'names';
 

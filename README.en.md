@@ -6,9 +6,9 @@ A live LaTeX preview for VS Code that follows every keystroke, plus what helps b
 document in.
 
 **This is an unofficial fork of [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin)
-by Henry Yang**, who also makes the engine underneath,
-[realtime-tex (rtex)](https://github.com/HenryXiaoYang/realtime-tex). The live preview is his work.
-Please report problems of this fork [here](https://github.com/Hinatori8/realtime-tex-plus/issues), not to him.
+by Henry Yang**, also the author of the engine underneath,
+[realtime-tex (rtex)](https://github.com/HenryXiaoYang/realtime-tex). The live preview is their work.
+Please report problems of this fork [here](https://github.com/Hinatori8/realtime-tex-plus/issues), not to them.
 
 ![Typing on the left; the typeset page on the right follows every keystroke](docs/typing.gif)
 
@@ -38,7 +38,7 @@ then run **Extensions: Install from VSIX…** in VS Code. Uninstall the original
 | | |
 |---|---|
 | **System** | macOS, Windows (x64), Linux (x64, arm64). On Windows, installing TeX Live from the extension also needs [Git for Windows](https://git-scm.com/download/win). |
-| **LuaLaTeX** | **TeX Live 2026 or newer.** Linux distributions often ship an older one; the extension can install a minimal TeX Live 2026 of its own (about 1 GB, no admin rights). |
+| **LuaLaTeX** | **TeX Live 2026 or newer.** Linux distributions often ship an older one; the extension can install a minimal TeX Live 2026 of its own (about 1 GB, no admin rights; on Ubuntu run `sudo apt install curl` first). It holds common packages only (LuaTeX-ja, but not jlreq); for more, install the full TeX Live. |
 | **Engine** | rtex, downloaded by **Install rtex** from its author's releases and checked against their SHA-256. |
 
 pLaTeX and upLaTeX documents are not supported. On Windows, Biber opens only file and folder names made of the
@@ -48,7 +48,7 @@ characters of the system's language; use letters and digits if the bibliography 
 
 | | |
 |---|---|
-| **Toolbar** | Status pill · zoom − / + · **Fit width** · **Follow cursor** · **Recompile** · **Export PDF** |
+| **Toolbar** | Status pill · zoom − / + · **Fit width** · **Follow cursor** · **Recompile** |
 | **Status pill** | **Live · 0.8 ms** means the paragraph was re-typeset that fast. **Updating layout…** means a full compile is placing pages, references and floats. **Up to date** means everything matches. **N errors** opens the Problems panel. |
 | **Live markers** | A bar next to the line numbers shows how each part of your source updates: **solid green** updates live as you type, **dotted amber** waits for the full compile (the preamble, TikZ, …). Hover over a part that went to the full compile to see why. |
 | **Follow cursor** | The preview scrolls to the paragraph you are editing and shows a caret on the character your cursor is at. **Ctrl+Alt+J** jumps there on demand. |
@@ -125,7 +125,8 @@ live on top.
 | `realtimeTex.mainFile` | *(auto)* | Main file, relative to the workspace folder. |
 | `realtimeTex.previewTemplate` | *(article)* | The document **Preview This File Only** wraps around a file without `\documentclass`; `${file}` is the file's path. |
 | `realtimeTex.buildDir` | *(storage)* | Where rtex keeps build files. Empty keeps them out of your project. |
-| `realtimeTex.exportPath` | `${mainDir}/${mainName}.pdf` | Where **Export PDF** writes. |
+| `realtimeTex.env` | `{}` | Environment variables for rtex and TeX, such as `TEXMFHOME` or `TEXINPUTS`; `${mainDir}` and `${workspaceFolder}` can be used. |
+| `realtimeTex.exportPath` | `${mainDir}/${mainName}.pdf` | Where the PDF file goes. |
 | `realtimeTex.syncCursor` | `true` | Preview follows the cursor. |
 | `realtimeTex.editor.liveMarkers` | `true` | Live/full-compile bars next to the line numbers. |
 | `realtimeTex.language` | `ja` | Language of the preview, the checks and the messages: `ja`, `en` or `auto` (VS Code's). |
@@ -148,12 +149,14 @@ All commands are under **Realtime TeX:** in the command palette:
 
 - **Open Live Preview to the Side**
 - **Preview This File Only**
-- **Export PDF**
+- **Check Before Handing In** (also **Export PDF**)
+- **Edit Matrix as a Table**
 - **Recompile Whole Document**
 - **Show Cursor Position in Preview**
 - **Restart Engine**
 - **Stop Engine**
 - **Show Log**
+- **Open LaTeX Log**
 - **Open Debug Folder**
 - **Check Setup**
 - **Install rtex**

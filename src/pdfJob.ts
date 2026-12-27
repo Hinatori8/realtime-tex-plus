@@ -3,12 +3,12 @@
 // the VS Code window that started it is closed.
 //
 // argv: server, projectRoot, mainRel, buildDir, out, other folders with build output. Exit code: see EXIT.
-import { copyFileSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'fs';
 import * as path from 'path';
 import type { PdfExportedEvent, RtexEvent } from './protocol';
-import { inputsOf } from './inputFiles';
-import { bibliographyFailed, EXIT, LOCKED, NAMES, namesFail, type Result } from './pdfJobs';
-import type { LastBuild } from './pdfState';
+import { inputsOf, type Snapshot } from './inputFiles';
+import { bibliographyFailed, EXIT, KEPT, LOCKED, NAMES, namesFail, type Result } from './pdfJobs';
+import { type LastBuild, near } from './pdfState';
 import { flaws, parseLog } from './texLog';
 import { RtexProcess } from './rtexProcess';
 
@@ -67,6 +67,23 @@ async function place(from: string, to: string): Promise<boolean> {
   return false;
 }
 
+/** Whether `out` is a PDF of the text as it is now that another tool made. */
+function othersPdf(out: string, lastFile: string, files: Snapshot): boolean {
+  let time: number;
+  try {
+    time = statSync(out).mtimeMs;
+  } catch {
+    return false;
+  }
+  try {
+    const last = JSON.parse(readFileSync(lastFile, 'utf8')) as LastBuild;
+    if (last.result !== 'failed' && near(last.pdf ?? last.source, time)) return false;
+  } catch {
+    /* none of ours yet */
+  }
+  return Object.values(files).every(([t]) => t <= time);
+}
+
 async function main(): Promise<number> {
   const [server, projectRoot, mainFile, buildDir, out, ...ignore] = process.argv.slice(2);
   mkdirSync(buildDir, { recursive: true });
@@ -78,8 +95,12 @@ async function main(): Promise<number> {
   const { files } = await inputsOf(path.join(projectRoot, mainFile), out, [buildDir, ...ignore]);
   const name = path.join(buildDir, 'export', path.basename(mainFile, path.extname(mainFile)));
   const finish = (result: Result, reason?: string): number => {
-    if (result !== 'failed') utimesSync(out, source / 1000, source / 1000);
-    writeFileSync(path.join(buildDir, 'last.json'), JSON.stringify({ result, source, reason, flaws: flaws(parseLog(read(`${name}.log`))), files } satisfies LastBuild));
+    let pdf: number | undefined;
+    if (result !== 'failed') {
+      utimesSync(out, source / 1000, source / 1000);
+      pdf = statSync(out).mtimeMs;
+    }
+    writeFileSync(path.join(buildDir, 'last.json'), JSON.stringify({ result, source, pdf, reason, flaws: flaws(parseLog(read(`${name}.log`))), files } satisfies LastBuild));
     return EXIT[result];
   };
   const env = { ...process.env };
@@ -103,6 +124,7 @@ async function main(): Promise<number> {
     const ev = await done;
     // an engine that ends by itself says why; else the log of LaTeX does
     if (!ev?.path) return finish('failed', ended ? said.slice(0, 5).join('\n') || 'The engine ended without a message.' : undefined);
+    if (ev.status.state !== 'Ok' && othersPdf(out, path.join(buildDir, 'last.json'), files)) return finish('failed', KEPT);
     if (!(await place(made, out))) return finish('failed', LOCKED);
     if (bibliographyFailed(read(`${name}.log`), read(`${name}.blg`))) return finish('bibliography', namesFail(process.platform, [projectRoot, name, buildDir], read(`${name}.blg`)) ? NAMES : undefined);
     return finish(ev.converged ? 'ok' : 'problems');

@@ -30,8 +30,10 @@
 | **LuaLaTeX** | **TeX Live 2026 以降**。pLaTeX・upLaTeX の文書には使えません |
 | **エンジン（rtex）** | プレビュー画面のボタンから自動で入ります（作者の配布物をSHA-256で確認します） |
 
-- **Ubuntu**: `apt` の TeX Live は古いことが多いです。その場合は、拡張の「Check Setup」から専用の最小構成（約1GB、管理者権限不要）を入れられます。
+- **Ubuntu**: `apt` の TeX Live は古いことが多いです。その場合は、先に `sudo apt install curl` を実行し、拡張の「Check Setup」から専用の最小構成（約1GB、管理者権限不要）を入れてください。
 - **Windows**: 拡張から TeX Live を入れる場合は [Git for Windows](https://git-scm.com/download/win) も必要です。TeX Live 2026 が既にあれば不要です。
+- **最小構成に入っているもの**: LuaTeX-ja（`ltjsarticle` など）と主なパッケージです。`jlreq` などは入っていないので、必要なら [TeX Live 2026 の完全版](https://www.tug.org/texlive/) を入れてください。
+- **Windows のユーザー名が日本語の場合**: TeX Live は公式のインストーラで `C:\texlive` など英数字だけの場所に入れるほうが確実です。
 - **Windows で Biber を使う場合**: Windows のシステム言語が日本語でないと、Biber は日本語の名前のフォルダやファイルを開けません。英数字の名前にしてください。
 - エンジンと TeX Live を入れたあとは、オフラインで使えます。
 

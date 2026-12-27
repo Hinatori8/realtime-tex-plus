@@ -15,6 +15,9 @@ First release of the fork, from Realtime TeX 0.0.7 and the changes after it.
 - While the live preview runs, LaTeX Workshop's auto build is off and comes back when the preview closes (`realtimeTex.pauseLatexWorkshop`), and edited files are saved 3 s after typing stops (`realtimeTex.autoSaveDelay`).
 - A half-typed command (`\frac{`) no longer flashes errors in the Problems panel and the status bar on every key: errors of live edits are shown once typing pauses for `realtimeTex.editor.errorDelay` (500 ms), and disappear at once when fixed.
 - Windows: a PDF that another program (Acrobat) has open no longer breaks the build; the check says so. Linux: copies go to the downloads folder under its own name (`ダウンロード`). WSL and SSH: files are shown in VS Code instead of the system's programs.
+- A PDF is not made again when it is current, and errors here never replace the PDF another tool made of the same text. Input files count also through `\graphicspath`, links and other capitals.
+- Says so when Biber on Windows fails because of a name; TeX Live installs without `unzip` there.
+- Errors of live edits are marked in the right file, at the command they are about.
 - Says so when the original Realtime TeX is installed too, instead of failing on the commands both have.
 
 ## Realtime TeX after 0.0.7

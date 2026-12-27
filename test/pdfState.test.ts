@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { test } from 'node:test';
@@ -17,6 +17,11 @@ test('a PDF of ours is current while its files are as the build found them', () 
   assert.equal(pdfState({ ...s, last: { ...s.last, flaws: 2 } }).state, 'flaws');
   assert.equal(pdfState({ ...s, last: { ...s.last, result: 'problems' } }).state, 'problems');
   assert.equal(pdfState({ ...s, pdfTime: undefined }).state, 'missing');
+});
+
+test('a disk that rounds times', () => {
+  assert.equal(pdfState({ pdfTime: 2000, files, unsaved: false, last: { result: 'ok', source: 1234, pdf: 2000, files } }).state, 'current');
+  assert.equal(pdfState({ pdfTime: 4000, files, unsaved: false, last: { result: 'ok', source: 1234, pdf: 2000, files } }).state, 'other');
 });
 
 test('a PDF of another tool is never called checked', () => {
@@ -57,6 +62,24 @@ test('the files of a document on disk', async (t) => {
   assert.ok(sameFiles(a, await look()));
   utimesSync(path.join(dir, 'fig.pdf'), 1, 1);
   assert.ok(!sameFiles(a, await look()));
+});
+
+test('files named in other ways: \\graphicspath, links, other capitals', async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'rtex-in2-'));
+  t.after(() => rmSync(root, { recursive: true }));
+  const put = (f: string, text = 'x') => {
+    mkdirSync(path.dirname(path.join(root, f)), { recursive: true });
+    writeFileSync(path.join(root, f), text);
+  };
+  put('doc/main.tex', '\\graphicspath{{../figs/}}\\includegraphics{plot}\\includegraphics{shared/map}\\input{Chapter1}\\includegraphics{Fig1}');
+  for (const f of ['figs/plot.png', 'figs/unused.png', 'far/map.pdf', 'doc/fig1.png', 'doc/deep.png']) put(f);
+  put('doc/chapter1.tex', '\\includegraphics{deep}');
+  symlinkSync(path.join(root, 'far'), path.join(root, 'doc', 'shared'), 'junction');
+  symlinkSync(path.join(root, 'doc'), path.join(root, 'doc', 'loop'), 'junction');
+  const { files, sources } = await inputsOf(path.join(root, 'doc', 'main.tex'), path.join(root, 'doc', 'main.pdf'), []);
+  const names = Object.keys(files).map((f) => path.relative(root, f).replace(/\\/g, '/').toLowerCase());
+  assert.deepEqual([...new Set(names)].sort(), ['doc/chapter1.tex', 'doc/deep.png', 'doc/fig1.png', 'doc/main.tex', 'doc/shared/map.pdf', 'figs/plot.png']);
+  assert.equal(sources.length, 2);
 });
 
 test('Japanese names in either spelling are one name', async (t) => {

@@ -9,7 +9,8 @@ import { due, type Job, PdfJobs, type Result } from './pdfJobs';
 import { type Inputs, inputsOf } from './inputFiles';
 import { type LastBuild, type PdfState, pdfState, type Why } from './pdfState';
 import type { Session } from './session';
-import { nfc, type Source } from './sources';
+import { failure } from './check';
+import { key, type Source } from './sources';
 
 const LOOK_MS = 5000;
 /** Looking at the files on disk at most this often while typing. */
@@ -23,6 +24,8 @@ interface Doc {
   unasked: number;
   /** The document's files when last looked at. */
   files: Set<string>;
+  /** The state of its PDF when it was last looked at. */
+  state?: PdfState;
 }
 
 /** What the status bar and the preview's button show. */
@@ -91,13 +94,19 @@ export class PdfKeeper implements vscode.Disposable {
   /** The preview of `s` ends: build its PDF from the text as it is now. */
   async finish(s: Session): Promise<void> {
     if (!this.wanted(s)) return;
+    // a new file of the same text would make a copy handed in look old
+    const { state } = await this.state(s.mainFile);
+    if (state === 'current' || state === 'flaws') return;
     const result = await this.buildNow(s.mainFile, 'the preview ended', cfg(vscode.Uri.file(s.mainFile)).get<number>('autoSaveDelay', 3000) > 0);
-    this.report(path.basename(exportPathFor(s.mainFile)), result);
+    this.report(path.basename(exportPathFor(s.mainFile)), result, result === 'failed' ? (await this.state(s.mainFile)).last?.reason : undefined);
   }
 
   /** The window closes: start the build and leave it running. */
   leave(s: Session): void {
-    if (this.wanted(s)) void this.build(s.mainFile, 'the window closed');
+    const d = this.doc(s.mainFile);
+    // no time to look again
+    const fresh = (d.state === 'current' || d.state === 'flaws') && d.lastEdit <= d.lastBuild;
+    if (this.wanted(s) && !fresh) void this.build(s.mainFile, 'the window closed');
   }
 
   dispose(): void {
@@ -173,7 +182,7 @@ export class PdfKeeper implements vscode.Disposable {
     return result;
   }
 
-  private report(name: string, result: Result | undefined): void {
+  private report(name: string, result: Result | undefined, reason?: string): void {
     if (!result || result === 'ok') return;
     const open = tr('Check Before Handing In');
     const say = result === 'failed' ? vscode.window.showErrorMessage : vscode.window.showWarningMessage;
@@ -182,7 +191,8 @@ export class PdfKeeper implements vscode.Disposable {
       bibliography: '{0} was updated, but its bibliography is not up to date: Biber or BibTeX failed. Check the .bib file.',
       failed: '{0} was NOT updated: LaTeX did not produce a PDF. The file still shows older text.',
     }[result];
-    void say(tr(text, name), open).then((pick) => pick && vscode.commands.executeCommand('realtimeTex.check'));
+    const why = failure(reason);
+    void say(why ? tr('{0} was NOT updated.', name) + ' ' + why : tr(text, name), open).then((pick) => pick && vscode.commands.executeCommand('realtimeTex.check'));
   }
 
   // -------------------------------------------------------------------------------------------
@@ -221,6 +231,7 @@ export class PdfKeeper implements vscode.Disposable {
   private async info(main: string): Promise<PdfInfo> {
     const { state, last, why } = await this.state(main);
     const d = this.doc(main);
+    d.state = state;
     const building = d.jobs.busy;
     // a figure, a database or a file another program wrote: build for it like for an edit
     if (state === 'stale' && why === 'changed' && !building && d.lastEdit <= d.lastBuild && d.unasked < 3) {
@@ -241,7 +252,7 @@ export class PdfKeeper implements vscode.Disposable {
       case 'bibliography':
         return show('PDF: old bibliography', tr('Biber or BibTeX failed, so the bibliography in the PDF file is not current. Click for details.'), 'warn');
       case 'failed':
-        return show('PDF: failed', tr('The PDF could not be made from the text as it is now, so the file is from before. Click for the reason.'), 'warn');
+        return show('PDF: failed', failure(last?.reason) ?? tr('The PDF could not be made from the text as it is now, so the file is from before. Click for the reason.'), 'warn');
       case 'stale':
         return show('PDF: OUT OF DATE', tr('The text was changed after the PDF file was made. Do not hand it in yet: click to update it.'), 'warn');
       case 'missing':
@@ -272,11 +283,11 @@ export class PdfKeeper implements vscode.Disposable {
   private readonly mains = new Map<string, { at: number; main: Promise<string | undefined> }>();
   /** `mainOf`, which looks through the folder, asked at most every few seconds per file. */
   private mainFor(uri: vscode.Uri): Promise<string | undefined> {
-    const key = uri.toString();
-    const known = this.mains.get(key);
+    const id = uri.toString();
+    const known = this.mains.get(id);
     if (known && Date.now() - known.at < 8000) return known.main;
     const main = this.mainOf(uri);
-    this.mains.set(key, { at: Date.now(), main });
+    this.mains.set(id, { at: Date.now(), main });
     return main;
   }
 
@@ -296,10 +307,10 @@ export class PdfKeeper implements vscode.Disposable {
 
   private async inputs(main: string): Promise<Inputs> {
     const found = await inputsOf(main, exportPathFor(main), [buildDirFor(this.ctx, main), this.buildDir(main)], async (file) => {
-      const open = vscode.workspace.textDocuments.find((d) => d.fileName === file);
+      const open = vscode.workspace.textDocuments.find((d) => key(d.fileName) === key(file));
       return open ? open.getText() : fs.readFile(file, 'utf8').catch(() => undefined);
     });
-    this.doc(main).files = new Set(Object.keys(found.files));
+    this.doc(main).files = new Set(Object.keys(found.files).map(key));
     return found;
   }
 
@@ -324,8 +335,8 @@ export class PdfKeeper implements vscode.Disposable {
   }
 
   private unsaved(main: string): vscode.TextDocument[] {
-    const root = path.dirname(main) + path.sep;
-    return vscode.workspace.textDocuments.filter((d) => d.isDirty && d.uri.scheme === 'file' && existsSync(d.fileName) && (this.docs.get(main)?.files.has(nfc(d.fileName)) || (d.fileName.startsWith(root) && /\.(tex|bib|sty|cls)$/i.test(d.fileName) && !this.docs.get(main)?.files.size)));
+    const root = key(path.dirname(main) + path.sep);
+    return vscode.workspace.textDocuments.filter((d) => d.isDirty && d.uri.scheme === 'file' && existsSync(d.fileName) && (this.docs.get(main)?.files.has(key(d.fileName)) || (key(d.fileName).startsWith(root) && /\.(tex|bib|sty|cls)$/i.test(d.fileName) && !this.docs.get(main)?.files.size)));
   }
 
   private doc(main: string): Doc {
