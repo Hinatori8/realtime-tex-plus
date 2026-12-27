@@ -3,6 +3,13 @@
 This is the changelog of Realtime TeX Plus, an unofficial fork. Versions 0.0.x are those of the
 original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin).
 
+## 0.2.0
+
+- **新しい版を知らせます。** オンラインのとき1日1回GitHubを確認し、新しい版があれば通知します。「更新する」を押すと、ダウンロードして確認し、インストールします。止めるには `realtimeTex.extensionUpdateCheck` を `off` にします。
+- 更新後に、変更点へのリンクを1度だけ表示します。
+
+English: new versions are announced in VS Code (once a day while online) and installed with one click; `realtimeTex.extensionUpdateCheck` turns it off.
+
 ## 0.1.0
 
 First release of the fork, from Realtime TeX 0.0.7 and the changes after it.

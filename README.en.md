@@ -1,6 +1,8 @@
 # Realtime TeX Plus
 
-[日本語](README.md) | English
+[日本語](README.md) | English | [Releases](https://github.com/Hinatori8/realtime-tex-plus/releases)
+
+[![latest](https://img.shields.io/github/v/release/Hinatori8/realtime-tex-plus?label=latest)](https://github.com/Hinatori8/realtime-tex-plus/releases/latest) [![released](https://img.shields.io/github/release-date/Hinatori8/realtime-tex-plus?label=released)](https://github.com/Hinatori8/realtime-tex-plus/releases) [![E2E](https://github.com/Hinatori8/realtime-tex-plus/actions/workflows/e2e.yml/badge.svg)](https://github.com/Hinatori8/realtime-tex-plus/actions/workflows/e2e.yml)
 
 A live LaTeX preview for VS Code that follows every keystroke, plus what helps before handing a
 document in.
@@ -28,7 +30,7 @@ Please report problems of this fork [here](https://github.com/Hinatori8/realtime
 
 ## Install
 
-Not on the Marketplace. Download the `.vsix` from [Releases](https://github.com/Hinatori8/realtime-tex-plus/releases/latest),
+Not on the Marketplace; from 0.2.0 on, the extension says when a new version is out (once a day while online) and installs it with one click. Download the `.vsix` from [Releases](https://github.com/Hinatori8/realtime-tex-plus/releases/latest),
 then run **Extensions: Install from VSIX…** in VS Code. Uninstall the original Realtime TeX first: both use the same commands.
 
 1. Open a folder with a LaTeX project and a `.tex` file in it.
@@ -116,6 +118,7 @@ live on top.
 | `realtimeTex.texliveBin` | *(PATH)* | Folder containing `lualatex`. |
 | `realtimeTex.texDir` | *(auto)* | rtex's `tex/` support files. Only needed if you moved the binary away from them. |
 | `realtimeTex.installFrom` | `release` | What **Install rtex** does: `release` downloads the prebuilt engine, `source` builds realtime-tex `main` with `cargo`. |
+| `realtimeTex.extensionUpdateCheck` | `notify` | Look for new versions of this extension once a day: `notify` or `off`. |
 | `realtimeTex.updateCheck` | `notify` | Once a day, check for a newer engine (a new release, or new commits on `main` for a source build): `notify` offers the update, `auto` updates by itself, `off` never checks. The setting has an **Update rtex now** link. |
 | `realtimeTex.engine.eligibility` | `probe` | How rtex picks the parts that update live: `probe` (compare a live result with the last full compile) or `allowlist` (only known-safe commands). |
 | `realtimeTex.engine.fastBudgetMs` | `50` | Time budget for re-typesetting one part live; a part that takes longer three times in a row waits for the full compile. |
@@ -161,6 +164,7 @@ All commands are under **Realtime TeX:** in the command palette:
 - **Check Setup**
 - **Install rtex**
 - **Install rtex (Build from Source)**
+- **Check for Extension Update**
 - **Update rtex Engine**
 - **Locate rtex Binary…**
 - **Choose Main File…**
@@ -177,7 +181,8 @@ npm run package      # .vsix
 
 The integration suite drives a real VS Code with the real engine and TeX Live; see
 `.github/workflows/e2e.yml`, which runs it on Ubuntu, macOS and Windows. To release, set `version` in
-`package.json`, add a `## <version>` section to `CHANGELOG.md` and push the tag `v<version>`.
+`package.json`, add a `## <version>` section to `CHANGELOG.md` and push to `main`: once the tests have passed,
+the release is made by itself.
 
 ## License
 

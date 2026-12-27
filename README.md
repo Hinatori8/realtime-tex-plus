@@ -1,6 +1,8 @@
 # Realtime TeX Plus
 
-日本語 | [English](README.en.md)
+日本語 | [English](README.en.md) | [更新情報](https://github.com/Hinatori8/realtime-tex-plus/releases)
+
+[![最新版](https://img.shields.io/github/v/release/Hinatori8/realtime-tex-plus?label=%E6%9C%80%E6%96%B0%E7%89%88)](https://github.com/Hinatori8/realtime-tex-plus/releases/latest) [![公開日](https://img.shields.io/github/release-date/Hinatori8/realtime-tex-plus?label=%E5%85%AC%E9%96%8B%E6%97%A5)](https://github.com/Hinatori8/realtime-tex-plus/releases) [![E2E](https://github.com/Hinatori8/realtime-tex-plus/actions/workflows/e2e.yml/badge.svg)](https://github.com/Hinatori8/realtime-tex-plus/actions/workflows/e2e.yml)
 
 打つそばから組版されるLaTeXプレビューに、**提出前のミスを防ぐ機能**を加えたVSCode拡張です。
 
@@ -36,6 +38,16 @@
 - **Windows のユーザー名が日本語の場合**: TeX Live は公式のインストーラで `C:\texlive` など英数字だけの場所に入れるほうが確実です。
 - **Windows で Biber を使う場合**: Windows のシステム言語が日本語でないと、Biber は日本語の名前のフォルダやファイルを開けません。英数字の名前にしてください。
 - エンジンと TeX Live を入れたあとは、オフラインで使えます。
+
+## 更新
+
+新しい版が出ると、VSCodeに通知が出ます（オンラインのとき、1日1回確認します）。**「更新する」** を押すと入れ替わります。
+
+![新しい版があることを知らせる通知と「更新する」ボタン](docs/update.png)
+
+- 今すぐ確かめる: コマンドパレットの「拡張の更新を確認」
+- 通知を止める: 設定 `realtimeTex.extensionUpdateCheck` を `off` にする
+- 各版の変更点: [Releases](https://github.com/Hinatori8/realtime-tex-plus/releases)。このページ右上の **Watch → Custom → Releases** を選ぶと、GitHubからも通知が届きます。
 
 ## 元の Realtime TeX に加えたもの
 

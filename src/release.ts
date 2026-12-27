@@ -73,3 +73,9 @@ export function latestWithAsset(releases: unknown, asset: string | undefined): s
   }
   return undefined;
 }
+
+/** Whether to look for a new version again: a day after the last look that got an answer (or when
+ * the clock was set back). */
+export function lookDue(now: number, last: number | undefined): boolean {
+  return last === undefined || now - last >= 24 * 60 * 60 * 1000 || now < last;
+}

@@ -19,6 +19,7 @@ async function main(): Promise<void> {
   if (pictures) mkdirSync(workspace);
   else cpSync(path.join(root, 'test', 'e2e', 'fixture'), workspace, { recursive: true });
   const userData = path.join(work, 'user-data');
+  const extensions = path.join(work, 'extensions');
   mkdirSync(path.join(userData, 'User'), { recursive: true });
   writeFileSync(
     path.join(userData, 'User', 'settings.json'),
@@ -28,6 +29,7 @@ async function main(): Promise<void> {
       'realtimeTex.language': pictures ? 'ja' : 'en',
       ...(pictures ? { 'window.newWindowDimensions': 'maximized', 'editor.minimap.enabled': false, 'editor.wordWrap': 'on', 'editor.fontSize': 14, 'workbench.colorTheme': 'Default Dark Modern' } : {}),
       ...(full ? { 'realtimeTex.autoSaveDelay': 0, 'realtimeTex.pdf.onClose': false, 'realtimeTex.pdf.delay': 0, 'realtimeTex.pdf.interval': 0 } : {}),
+      'realtimeTex.extensionUpdateCheck': 'off',
       'chat.disableAIFeatures': true,
       'workbench.secondarySideBar.defaultVisibility': 'hidden',
       'workbench.startupEditor': 'none',
@@ -39,8 +41,8 @@ async function main(): Promise<void> {
     await runTests({
       extensionDevelopmentPath: root,
       extensionTestsPath: path.join(root, 'out', 'e2e', 'suite.js'),
-      launchArgs: [workspace, '--user-data-dir', userData, '--disable-extensions', '--disable-gpu'],
-      extensionTestsEnv: { RTEX_E2E_ONLY: process.env.RTEX_E2E_ONLY ?? '', RTEX_E2E_OUT: process.env.RTEX_E2E_OUT ?? path.join(work, 'shots') },
+      launchArgs: [workspace, '--user-data-dir', userData, '--extensions-dir', extensions, '--disable-extensions', '--disable-gpu'],
+      extensionTestsEnv: { RTEX_E2E_EXTENSIONS: extensions, RTEX_E2E_ONLY: process.env.RTEX_E2E_ONLY ?? '', RTEX_E2E_OUT: process.env.RTEX_E2E_OUT ?? path.join(work, 'shots') },
     });
   } catch (e) {
     // the extension's output channel (what rtex said) is the first thing to read on a failure

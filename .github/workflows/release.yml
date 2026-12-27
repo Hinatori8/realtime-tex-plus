@@ -1,57 +1,63 @@
 name: Release
 
-# git tag v0.1.0 && git push origin v0.1.0 builds the .vsix and makes the GitHub release, with the
-# notes from CHANGELOG.md. The tag must match the version in package.json.
+# When the tests of a push to main have passed and package.json has a version without a release,
+# this makes the release: tag, .vsix, and the notes from CHANGELOG.md. So a release is: set
+# "version", add its "## <version>" section to CHANGELOG.md, push.
 on:
-  push:
-    tags: ['v*']
+  workflow_run:
+    workflows: [E2E]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Tag to build and attach the .vsix to (e.g. v0.0.1)
-        required: true
 
 permissions:
   contents: write
 
-concurrency:
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
+concurrency: release
 
 jobs:
-  vsix:
+  release:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ env.SHA }}
 
-      - name: Check the tag against package.json
+      - name: Is this version released?
+        id: v
         run: |
           version="$(node -p "require('./package.json').version")"
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::Tag $TAG does not match package.json version $version (expected v$version)."
-            exit 1
-          fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          if gh release view "v$version" > /dev/null 2>&1; then echo "v$version is out already"; else
+            grep -q "^## $version\$" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section $version"; exit 1; }
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/setup-node@v5
+        if: steps.v.outputs.new
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
+        if: steps.v.outputs.new
         run: npm ci
 
       - name: Typecheck
+        if: steps.v.outputs.new
         run: npm run lint
 
       - name: Unit tests
+        if: steps.v.outputs.new
         run: npm test
 
       - name: Package .vsix
+        if: steps.v.outputs.new
         run: |
           npm run package
           vsix="realtime-tex-plus-$VERSION.vsix"
@@ -60,29 +66,23 @@ jobs:
           echo "VSIX=$vsix" >> "$GITHUB_ENV"
 
       - name: Release notes from CHANGELOG.md
+        if: steps.v.outputs.new
         # the "## <version>" section, up to the next "## " heading
         run: |
           awk -v v="$VERSION" '
             $0 ~ "^## " { if (on) exit; on = ($2 == v) ; next }
             on { print }
           ' CHANGELOG.md > notes.md
-          if [ ! -s notes.md ]; then echo "Realtime TeX Plus $TAG" > notes.md; fi
           {
             echo
-            echo "### Install"
+            echo "### 入れ方 / Install"
             echo
-            echo "Download \`$VSIX\` below, then in VS Code run **Extensions: Install from VSIX…** and pick it, or:"
+            echo "0.2.0以降をお使いなら、VSCodeに出る通知の「更新する」で入ります。はじめての場合は、下の Assets から \`$VSIX\` をダウンロードし、VSCodeで「VSIX からのインストール…」を選んでください。"
             echo
-            echo '```'
-            echo "code --install-extension $VSIX"
-            echo '```'
+            echo "From 0.2.0 on, VS Code offers the update by itself. Otherwise download \`$VSIX\` below and run **Extensions: Install from VSIX…**."
           } >> notes.md
           cat notes.md
 
-      - name: Create the release or attach to it
-        run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$VSIX" "$VSIX.sha256" --clobber
-          else
-            gh release create "$TAG" "$VSIX" "$VSIX.sha256" --title "$TAG" --notes-file notes.md --verify-tag
-          fi
+      - name: Create the release
+        if: steps.v.outputs.new
+        run: gh release create "$TAG" "$VSIX" "$VSIX.sha256" --target "$SHA" --title "Realtime TeX Plus $VERSION" --notes-file notes.md --latest

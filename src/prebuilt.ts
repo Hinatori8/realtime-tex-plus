@@ -31,7 +31,7 @@ function get(url: string, headers: Record<string, string> = UA, redirects = 6): 
   });
 }
 
-async function getText(url: string, headers: Record<string, string> = UA): Promise<string> {
+export async function getText(url: string, headers: Record<string, string> = UA): Promise<string> {
   const res = await get(url, headers);
   const chunks: Buffer[] = [];
   for await (const c of res) chunks.push(c as Buffer);
@@ -51,12 +51,18 @@ export async function latestReleaseTag(): Promise<string> {
   }
   // shortcut: the redirect can't show assets, so in the minutes before release.yml uploads them
   // this tag 404s on download; fine while the API path above is the usual one.
+  return latestTagOf('HenryXiaoYang/realtime-tex');
+}
+
+/** The tag of the latest release of `repo` (owner/name), read off where GitHub redirects to: no
+ * API, so no rate limit. */
+export function latestTagOf(repo: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const req = https.request('https://github.com/HenryXiaoYang/realtime-tex/releases/latest', { method: 'HEAD', headers: UA, timeout: 30000 }, (res) => {
+    const req = https.request(`https://github.com/${repo}/releases/latest`, { method: 'HEAD', headers: UA, timeout: 30000 }, (res) => {
       res.resume();
       const tag = /\/releases\/tag\/([^/?#]+)/.exec(res.headers.location ?? '')?.[1];
       if (tag) resolve(decodeURIComponent(tag));
-      else reject(new Error('could not find the latest realtime-tex release'));
+      else reject(new Error(`could not find the latest release of ${repo}`));
     });
     req.on('timeout', () => req.destroy(new Error('github.com timed out')));
     req.on('error', reject);
@@ -64,7 +70,7 @@ export async function latestReleaseTag(): Promise<string> {
   });
 }
 
-async function download(url: string, file: string, onProgress: (fraction: number) => void): Promise<void> {
+export async function download(url: string, file: string, onProgress: (fraction: number) => void): Promise<void> {
   const res = await get(url);
   const total = Number(res.headers['content-length'] ?? 0);
   let got = 0;
@@ -81,7 +87,7 @@ async function download(url: string, file: string, onProgress: (fraction: number
   });
 }
 
-async function sha256File(file: string): Promise<string> {
+export async function sha256File(file: string): Promise<string> {
   const h = createHash('sha256');
   h.update(await fs.readFile(file));
   return h.digest('hex');

@@ -1,12 +1,13 @@
 // Integration suite, run inside the VS Code extension host by runTest.ts.
 import { execFile } from 'child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import type { Api } from '../../src/extension';
 import { activeManaged, installedRelease, releaseBinary } from '../../src/config';
-import { installRelease } from '../../src/prebuilt';
+import { installRelease, latestTagOf } from '../../src/prebuilt';
+import { installVersion } from '../../src/selfUpdate';
 import { pathToFileURL } from 'url';
 import { glyphTextOf, unitRows, unitRowsAcross } from '../../src/glyphMap';
 import { pdfContentBox } from '../../webview/links';
@@ -112,6 +113,22 @@ async function useRelease(step: (s: string) => void): Promise<() => Thenable<voi
   return () => cfg.update('serverPath', builtServer, vscode.ConfigurationTarget.Global);
 }
 
+/** The newest release of this extension is found, downloaded, checked and installed. */
+async function selfUpdate(step: (s: string) => void): Promise<void> {
+  const tag = await latestTagOf('Hinatori8/realtime-tex-plus');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'rtex self '));
+  await installVersion(dir, tag);
+  const home = process.env.RTEX_E2E_EXTENSIONS!;
+  const installed = existsSync(home) ? readdirSync(home) : [];
+  if (!installed.some((n) => n.startsWith(`hinatori8.realtime-tex-plus-${tag.slice(1)}`))) throw new Error(`not installed: ${installed.join(', ')}`);
+  if (readdirSync(dir).length) throw new Error('the download was left behind');
+  await installVersion(dir, 'v0.0.0').then(
+    () => Promise.reject(new Error('a missing version was installed')),
+    () => undefined,
+  );
+  step(`update: ${tag} downloaded, verified and installed`);
+}
+
 async function steps(): Promise<void> {
   const ext = vscode.extensions.getExtension<Api>('hinatori8.realtime-tex-plus')!;
   const api = await ext.activate();
@@ -131,6 +148,7 @@ async function steps(): Promise<void> {
   if (process.env.RTEX_E2E_ONLY === 'pictures') return pictures(api, folder, waitFor);
   if (process.env.RTEX_E2E_ONLY === 'hand-in') {
     await handIn(api, folder, step, waitFor);
+    await selfUpdate(step);
     return console.log(`[e2e] all ${steps.length} steps passed`);
   }
 
