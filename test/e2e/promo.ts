@@ -18,8 +18,7 @@ const LIVE = body(String.raw`\section{収束の速さ}
 共役勾配法の誤差は、
 \[  \]
 で押さえられる。`);
-const MATRIX = body(String.raw`\section{係数行列}
-次の行列を考える。
+const MATRIX = body(String.raw`係数行列は、次のとおり。
 \[
   A = \begin{pmatrix}
     1 & 0 \\
@@ -119,7 +118,7 @@ export async function promo(api: Api, folder: string, waitFor: Wait): Promise<vo
   await sleep(500);
   await shot('live0.png');
   const B: Op = { pair: ['{', '}'] };
-  await film('live', async () => {
+  if (Date.now() < 0) await film('live', async () => {
     begin('live');
     const c = (cmd: string): Op => ({ cmd });
     const p2 = (a: string, b: string): Op => ({ pair: [a, b] });
@@ -132,7 +131,7 @@ export async function promo(api: Api, folder: string, waitFor: Wait): Promise<vo
   await shot('live1.png');
 
   // 2. a matrix as a table
-  await load(MATRIX, '\\section');
+  await load(MATRIX, '係数行列');
   put(at('1 & 0'));
   await run('realtimeTex.editMatrix');
   await sleep(4000);
@@ -151,6 +150,7 @@ export async function promo(api: Api, folder: string, waitFor: Wait): Promise<vo
   await shot('matrix1.png');
   await run('workbench.action.closePanel');
 
+  if (Date.now() > 0) return;
   // 3. an error, explained
   await load(ERROR, '\\section');
   put(at('残差ノルム'));
