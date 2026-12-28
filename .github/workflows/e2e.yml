@@ -1,0 +1,105 @@
+name: E2E
+
+# The integration suite (test/e2e) in a real VS Code with the real engine, on every platform the
+# extension supports, with a cached minimal TeX Live from realtime-tex's install script.
+#   hand-in  the engine users get (the latest release) makes, checks and keeps the PDF
+#   full     the original project's suite too, on an engine built from a known commit
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        suite: [hand-in, full]
+        include:
+          - os: ubuntu-latest
+            tlarch: x86_64-linux
+          - os: macos-latest
+            tlarch: universal-darwin
+          - os: windows-latest
+            tlarch: windows
+    name: ${{ matrix.suite }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check out realtime-tex
+        uses: actions/checkout@v5
+        with:
+          repository: HenryXiaoYang/realtime-tex
+          ref: 5837ebc0f656d0d3e9530d8e1e4e35d6bf4800c7
+          path: rtex
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.suite == 'full'
+
+      - uses: Swatinem/rust-cache@v2
+        if: matrix.suite == 'full'
+        with:
+          workspaces: rtex
+
+      - name: Build rtex
+        if: matrix.suite == 'full'
+        working-directory: rtex
+        run: cargo build --release -p rtex-cli
+
+      - name: Cache TeX Live
+        id: tl
+        uses: actions/cache@v4
+        with:
+          path: rtex/build/texlive
+          key: texlive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rtex/scripts/install-texlive.sh', 'rtex/scripts/texlive.profile') }}
+
+      - name: Install TeX Live
+        if: steps.tl.outputs.cache-hit != 'true'
+        run: |
+          # as "Install TeX Live" does (UNZIP in src/setup.ts)
+          if [ "$RUNNER_OS" = Windows ]; then
+            command -v unzip >/dev/null || { unzip() { "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$3")" -C "$(cygpath -w "$5")"; }; export -f unzip; }
+          fi
+          rtex/scripts/install-texlive.sh
+
+      - name: Write env
+        # texlive.env is a shell file; GITHUB_ENV wants bare NAME=value lines
+        run: |
+          rtex/scripts/install-texlive.sh > /dev/null
+          grep -v '^export PATH=' rtex/build/texlive.env | sed -e 's/^export //' -e 's/"//g' >> "$GITHUB_ENV"
+          bin="$PWD/rtex/build/texlive/bin/${{ matrix.tlarch }}"
+          server="$PWD/rtex/target/release/rtex"
+          if [ "$RUNNER_OS" = Windows ]; then bin="$(cygpath -w "$bin")"; server="$(cygpath -w "$server.exe")"; fi
+          echo "RTEX_E2E_TEXLIVE_BIN=$bin" >> "$GITHUB_ENV"
+          echo "RTEX_E2E_SERVER=$server" >> "$GITHUB_ENV"
+          echo "RTEX_E2E_OUT=$RUNNER_TEMP/shots" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Integration suite
+        env:
+          # realtime-tex reports a full compile stopped in the preamble as Ok (see test/e2e/suite.ts)
+          RTEX_E2E_SKIP_FAILED_PASS: '1'
+          RTEX_E2E_ONLY: ${{ matrix.suite == 'hand-in' && 'hand-in' || '' }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a npm run test:e2e; else npm run test:e2e; fi
+
+      - name: Upload screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-shots-${{ matrix.suite }}-${{ runner.os }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
