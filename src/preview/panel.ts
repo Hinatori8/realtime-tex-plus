@@ -129,7 +129,7 @@ export class PreviewPanel implements vscode.Disposable {
 
   /** The state of the document's PDF file, for the button in the toolbar. */
   showPdf(info: PdfInfo): void {
-    if (this.session?.mainFile === info.main && !this.session.preview) this.post({ type: 'pdf', text: info.text, tooltip: info.tooltip, tone: info.tone });
+    if (this.session?.mainFile === info.main && !this.session.preview) this.post({ type: 'pdf', label: tr('Check Before Handing In'), tooltip: `${info.text}\n${info.tooltip}`, tone: info.tone });
   }
 
   reveal(preserveFocus = true): void {

@@ -2,7 +2,7 @@
   "name": "realtime-tex-plus",
   "displayName": "Realtime TeX Plus",
   "description": "Live LaTeX preview as you type, a check before you hand the PDF in, and matrices as tables. An unofficial fork of Realtime TeX. / 打つそばから組版されるLaTeXプレビュー、提出前チェック、行列の表編集",
-  "version": "0.1.0",
+  "version": "0.2.2",
   "publisher": "hinatori8",
   "license": "MIT",
   "repository": {
@@ -139,6 +139,11 @@
         "title": "Install rtex (Build from Source)",
         "category": "Realtime TeX",
         "icon": "$(tools)"
+      },
+      {
+        "command": "realtimeTex.checkForUpdate",
+        "title": "拡張の更新を確認 (Check for Extension Update)",
+        "category": "Realtime TeX"
       },
       {
         "command": "realtimeTex.updateRtex",
@@ -312,6 +317,20 @@
           ],
           "default": "release",
           "markdownDescription": "What **Install rtex** does. Updates follow the way the rtex in use was installed. Building from source is also available any time as **Realtime TeX: Install rtex (Build from Source)**.\n\n[Install rtex now](command:realtimeTex.installRtex)",
+          "scope": "machine"
+        },
+        "realtimeTex.extensionUpdateCheck": {
+          "type": "string",
+          "enum": [
+            "notify",
+            "off"
+          ],
+          "enumDescriptions": [
+            "Once a day while online, say when a new version is out and offer to install it",
+            "Never check; use the command"
+          ],
+          "default": "notify",
+          "markdownDescription": "Look for new versions of Realtime TeX Plus on [GitHub](https://github.com/Hinatori8/realtime-tex-plus/releases).\n\n[Check now](command:realtimeTex.checkForUpdate)",
           "scope": "machine"
         },
         "realtimeTex.updateCheck": {
@@ -540,13 +559,24 @@
     "walkthroughs": [
       {
         "id": "realtimeTex.welcome",
-        "title": "Get started with Realtime TeX",
-        "description": "See your LaTeX document update as you type, in about a millisecond per keystroke.",
+        "title": "Realtime TeX Plus を使い始める (Get Started)",
+        "description": "上から順に進めてください。 / Follow the steps from the top.",
         "steps": [
           {
+            "id": "installRtex",
+            "title": "1. エンジンを入れる (Install)",
+            "description": "ボタンを押すだけです（数MB）。\nOne click, a few MB.\n[エンジンを入れる / Install rtex](command:realtimeTex.installRtex)",
+            "media": {
+              "markdown": "media/walkthrough/install.md"
+            },
+            "completionEvents": [
+              "onContext:realtimeTex.engineReady"
+            ]
+          },
+          {
             "id": "checkSetup",
-            "title": "Check your setup",
-            "description": "Realtime TeX needs **LuaLaTeX** (TeX Live 2026+) and the **rtex** engine. Linux, macOS and Windows are supported.\n[Check Setup](command:realtimeTex.checkSetup)",
+            "title": "2. 準備を確かめる (Check setup)",
+            "description": "一覧が出ます。**「やること」の行だけ**を選んでください。✓ の行は選ばなくて大丈夫です。\nSelect the rows under \"To do\" only.\n[準備を確かめる / Check Setup](command:realtimeTex.checkSetup)",
             "media": {
               "markdown": "media/walkthrough/setup.md"
             },
@@ -555,22 +585,9 @@
             ]
           },
           {
-            "id": "installRtex",
-            "title": "Install the rtex engine",
-            "description": "If the check says rtex is missing, install it with one click: the prebuilt engine of the latest realtime-tex release is downloaded (a few MB).\n[Install rtex](command:realtimeTex.installRtex)\nPrefer to build it yourself? [Build from source](command:realtimeTex.buildFromSource) (needs Rust). Already have it? [Locate the rtex binary](command:realtimeTex.selectServerPath)",
-            "media": {
-              "markdown": "media/walkthrough/install.md"
-            },
-            "completionEvents": [
-              "onCommand:realtimeTex.installRtex",
-              "onCommand:realtimeTex.buildFromSource",
-              "onCommand:realtimeTex.selectServerPath"
-            ]
-          },
-          {
             "id": "openPreview",
-            "title": "Open the live preview",
-            "description": "Open a `.tex` file and click the preview icon in the editor's top-right corner, or press **Ctrl+Alt+V** (**Cmd+Alt+V** on Mac).\n[Open Live Preview](command:realtimeTex.openPreview)",
+            "title": "3. プレビューを開く (Preview)",
+            "description": "`.tex` ファイルを開いて **Ctrl+Alt+V**（Macは **Cmd+Alt+V**）を押します。\nOpen a `.tex` file and press the keys above.\n[プレビューを開く / Open Live Preview](command:realtimeTex.openPreview)",
             "media": {
               "markdown": "media/walkthrough/preview.md"
             },
@@ -579,20 +596,15 @@
             ]
           },
           {
-            "id": "navigate",
-            "title": "Jump between source and preview",
-            "description": "**Double-click** a word in the preview to put the cursor on it in the source. The preview follows your cursor automatically; press **Ctrl+Alt+J** to jump there on demand.",
-            "media": {
-              "markdown": "media/walkthrough/navigate.md"
-            }
-          },
-          {
             "id": "export",
-            "title": "Export a PDF",
-            "description": "When you are done, export a PDF that matches a clean LuaLaTeX build.\n[Export PDF](command:realtimeTex.exportPdf)",
+            "title": "4. 提出前に確かめる (Hand in)",
+            "description": "画面下の **「提出前チェック」** を押すと、PDFを作り直して ?? や消し忘れを探します。\nMakes the PDF again and looks for ?? and forgotten notes.\n[提出前チェック / Check](command:realtimeTex.check)",
             "media": {
               "markdown": "media/walkthrough/export.md"
-            }
+            },
+            "completionEvents": [
+              "onCommand:realtimeTex.check"
+            ]
           }
         ]
       }

@@ -1,0 +1,83 @@
+name: Pictures
+
+# Takes the pictures of the READMEs (test/e2e/pictures.ts) in a real VS Code, and puts them on the
+# branch "pictures" to be looked at before they go to docs/.
+on:
+  push:
+    branches: [probe-windows]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check out realtime-tex
+        uses: actions/checkout@v5
+        with:
+          repository: HenryXiaoYang/realtime-tex
+          ref: 5837ebc0f656d0d3e9530d8e1e4e35d6bf4800c7
+          path: rtex
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq imagemagick ffmpeg openbox xdotool fonts-dejavu-core xvfb fonts-noto-cjk
+
+      - name: Cache TeX Live
+        id: tl
+        uses: actions/cache@v4
+        with:
+          path: rtex/build/texlive
+          key: texlive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rtex/scripts/install-texlive.sh', 'rtex/scripts/texlive.profile') }}
+
+      - name: Install TeX Live
+        if: steps.tl.outputs.cache-hit != 'true'
+        run: |
+          # as "Install TeX Live" does (UNZIP in src/setup.ts)
+          if [ "$RUNNER_OS" = Windows ]; then
+            command -v unzip >/dev/null || { unzip() { "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$3")" -C "$(cygpath -w "$5")"; }; export -f unzip; }
+          fi
+          rtex/scripts/install-texlive.sh
+
+      - name: Write env
+        # texlive.env is a shell file; GITHUB_ENV wants bare NAME=value lines
+        run: |
+          rtex/scripts/install-texlive.sh > /dev/null
+          grep -v '^export PATH=' rtex/build/texlive.env | sed -e 's/^export //' -e 's/"//g' >> "$GITHUB_ENV"
+          bin="$PWD/rtex/build/texlive/bin/x86_64-linux"
+          server="$PWD/rtex/target/release/rtex"
+          if [ "$RUNNER_OS" = Windows ]; then bin="$(cygpath -w "$bin")"; server="$(cygpath -w "$server.exe")"; fi
+          echo "RTEX_E2E_TEXLIVE_BIN=$bin" >> "$GITHUB_ENV"
+          echo "RTEX_E2E_SERVER=$server" >> "$GITHUB_ENV"
+          echo "RTEX_E2E_OUT=$RUNNER_TEMP/shots" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Take the pictures
+        env:
+          RTEX_E2E_ONLY: promo
+          RTEX_E2E_SCREEN: 1000x1000
+        run: xvfb-run -a -s "-screen 0 1000x1000x24" bash -c 'openbox & sleep 1; npm run test:e2e'
+
+      - name: Put them on the branch "pictures"
+        if: always()
+        run: |
+          cd "$RTEX_E2E_OUT"
+          git init -q -b pictures
+          git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Pictures of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" pictures

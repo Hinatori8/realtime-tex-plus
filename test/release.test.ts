@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assetName, assetUrl, isNewer, latestWithAsset, parseVersion, releaseTarget, sha256For } from '../src/release';
+import { assetName, assetUrl, isNewer, latestWithAsset, lookDue, parseVersion, releaseTarget, sha256For } from '../src/release';
 
 test('each supported machine maps to its release archive', () => {
   assert.equal(assetName(releaseTarget('linux', 'x64')!), 'rtex-x86_64-unknown-linux-gnu.tar.gz');
@@ -56,4 +56,12 @@ test('the latest release is the newest one with this machine\'s archive and chec
   assert.equal(latestWithAsset(releases, undefined), 'v0.0.7');
   assert.equal(latestWithAsset({ message: 'API rate limit exceeded' }, name), undefined);
   assert.equal(latestWithAsset([], name), undefined);
+});
+
+test('a new version is looked for once a day', () => {
+  const day = 24 * 60 * 60 * 1000;
+  assert.equal(lookDue(5 * day, undefined), true);
+  assert.equal(lookDue(5 * day, 4.5 * day), false);
+  assert.equal(lookDue(5 * day, 4 * day), true);
+  assert.equal(lookDue(5 * day, 9 * day), true, 'the clock was wrong');
 });

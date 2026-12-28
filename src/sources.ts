@@ -43,19 +43,24 @@ export async function readSources(main: string, read: (file: string) => Promise<
 /** One spelling for names that look the same: macOS may give ポ as ホ and ゜. */
 export const nfc = (s: string): string => s.normalize('NFC');
 
+/** A path as a key: macOS and Windows take capitals and small letters for the same, and so does
+ * TeX Live everywhere when it looks for a file. */
+export const key = (file: string): string => nfc(file).toLowerCase();
+
 /** Extensions LaTeX lets one leave out. */
 const IMPLIED = /\.(?:tex|bib|png|jpe?g|pdf|eps|svg|mps)$/i;
 
 /** The files of `files` that may take part in the document. A file is left out only when its
  * name is nowhere in the typeset text: missing one would call an old PDF current. */
 export function relevant(files: readonly string[], sources: readonly Source[]): string[] {
-  const own = new Set(sources.map((s) => nfc(s.file)));
-  const all = nfc(sources.map((s) => s.shown).join('\n'));
+  const own = new Set(sources.map((s) => key(s.file)));
+  const text = nfc(sources.map((s) => s.shown).join('\n'));
   // names put together by macros, arguments or loops cannot be read off the text
-  const open = !sources.length || /\\foreach(?![A-Za-z])|\\(?:input|include|includegraphics|includepdf|import|subimport|lstinputlisting|inputminted|verbatiminput)\*?\s*(?:\[[^\]]*\]\s*)?(?:\{[^{}]*\}\s*)?\{[^{}]*[\\#]/.test(all);
+  const open = !sources.length || /\\foreach(?![A-Za-z])|\\(?:input|include|includegraphics|includepdf|import|subimport|lstinputlisting|inputminted|verbatiminput)\*?\s*(?:\[[^\]]*\]\s*)?(?:\{[^{}]*\}\s*)?\{[^{}]*[\\#]/.test(text);
+  const all = text.toLowerCase();
   return files.filter((f) => {
-    if (own.has(nfc(f)) || /\.(?:sty|cls|bst)$/i.test(f)) return true;
-    const base = nfc(path.basename(f));
+    if (own.has(key(f)) || /\.(?:sty|cls|bst)$/i.test(f)) return true;
+    const base = key(path.basename(f));
     if (IMPLIED.test(base)) return open || all.includes(base.replace(/\.[^.]*$/, ''));
     return all.includes(base);
   });

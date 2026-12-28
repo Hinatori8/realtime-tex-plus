@@ -128,7 +128,7 @@ export class CheckPanel implements vscode.Disposable {
       case 'copy':
         return this.copy(out);
       case 'refresh':
-        if (m.file) await fs.copyFile(out, m.file);
+        if (m.file && !(await this.copyTo(out, m.file))) return;
         return this.run();
       case 'goto': {
         if (!m.file || !m.line) return;
@@ -137,6 +137,18 @@ export class CheckPanel implements vscode.Disposable {
         const ed = await vscode.window.showTextDocument(vscode.Uri.file(m.file), { viewColumn: shown ?? vscode.ViewColumn.One, selection: new vscode.Range(pos, pos) });
         ed.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
       }
+    }
+  }
+
+  /** Copy the PDF; says so when that is not possible, since the old copy stays then. */
+  private async copyTo(out: string, target: string): Promise<boolean> {
+    try {
+      await fs.copyFile(out, target);
+      return true;
+    } catch (e) {
+      const locked = ['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
+      void vscode.window.showErrorMessage(`${tr('{0} was NOT updated.', path.basename(target))} ${locked ? tr('Close it if another program has it open, or choose another folder.') : e instanceof Error ? e.message : String(e)}`);
+      return false;
     }
   }
 
@@ -149,7 +161,7 @@ export class CheckPanel implements vscode.Disposable {
       filters: { PDF: ['pdf'] },
     });
     if (!target || target.fsPath === out) return;
-    await fs.copyFile(out, target.fsPath);
+    if (!(await this.copyTo(out, target.fsPath))) return;
     const rest = this.all().filter((c) => c.path !== target.fsPath);
     await this.ctx.globalState.update(COPIES, [{ main: this.main!, path: target.fsPath }, ...rest].slice(0, 50));
     await show(target);

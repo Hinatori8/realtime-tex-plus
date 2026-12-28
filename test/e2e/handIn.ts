@@ -8,9 +8,11 @@ import type { Api } from '../../src/extension';
 type Wait = (what: string, cond: () => boolean, timeoutMs?: number) => Promise<void>;
 
 export async function handIn(api: Api, folder: string, step: (s: string) => void, waitFor: Wait): Promise<void> {
-  // a space and characters macOS may spell in two ways
-  const dir = path.join(folder, '課題 レポート');
-  const main = path.join(dir, '自由レポート.tex');
+  // a space and characters macOS may spell in two ways. Biber on Windows opens only names of the
+  // system's code page, which is not Japanese on the test machines (pdfJobs.ts namesFail)
+  const windows = process.platform === 'win32';
+  const dir = path.join(folder, windows ? 'résumé é' : '課題 レポート');
+  const main = path.join(dir, windows ? 'é libre.tex' : '自由レポート.tex');
   const pdf = main.replace(/tex$/, 'pdf');
   const tex = [
     '\\documentclass{article}',
@@ -48,6 +50,24 @@ export async function handIn(api: Api, folder: string, step: (s: string) => void
   };
   const cfg = vscode.workspace.getConfiguration('realtimeTex');
   try {
+    if (windows) {
+      // Japanese names without Biber
+      const ja = path.join(folder, '課題 レポート', '自由レポート.tex');
+      await vscode.workspace.fs.createDirectory(vscode.Uri.file(path.dirname(ja)));
+      writeFileSync(ja, '\\documentclass{article}\r\n\\usepackage{luatexja}\r\n\\begin{document}\r\n日本語の名前。\r\n\\end{document}\r\n');
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(ja), vscode.ViewColumn.One);
+      await vscode.commands.executeCommand('realtimeTex.check', ja);
+      let last = '';
+      const look = setInterval(() => void api.pdf(ja).then((s) => (last = s.state), (e) => (last = String(e))), 500);
+      try {
+        await waitFor('the PDF of a Japanese name', () => last === 'current', 240000);
+      } catch (e) {
+        throw new Error(`${(e as Error).message}; it is "${last}"`);
+      } finally {
+        clearInterval(look);
+      }
+      step('check: Japanese folder and file names, CRLF');
+    }
     await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
     await vscode.commands.executeCommand('realtimeTex.check', main);
     await reach('flaws');

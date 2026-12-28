@@ -1,5 +1,21 @@
-# Exporting
+# 提出前チェック
 
-**Export PDF** (toolbar button, or **Ctrl+Alt+E**) runs a clean LuaLaTeX build and writes `main.pdf` next to your main file. Change the location with the **Realtime TeX: Export Path** setting.
+画面下の **「提出前チェック」** を押すと、PDFファイルを今の本文で作り直し、?? や消し忘れを探します。
 
-The notification says whether the PDF has fully settled: references, page numbers and bibliography all stable.
+ふだんは気にしなくて大丈夫です。PDFファイルは、手が止まったときとプレビューを閉じたときに自動で更新されます。
+
+| ボタンの印 | 意味 |
+|---|---|
+| 印が緑 | PDFファイルは今の本文と同じ |
+| 色なし | 打っている途中など。何もしなくてよい |
+| **黄色** | 見てほしいことがある。押すと内容が出ます |
+
+---|---|
+| **提出用PDF 更新済み** | 今の本文と同じ |
+| **提出用PDF このあと更新** | 打っている途中。少し待つと自動で反映されます |
+| **提出用PDF 未更新** | 最後の変更がまだ入っていない。押すと反映します |
+| **提出用PDF 要確認** | ?? になっている所などがある。押すと場所が出ます |
+
+---
+
+The PDF file is kept current by itself. **Check Before Handing In** in the status bar turns yellow when there is something to look at.

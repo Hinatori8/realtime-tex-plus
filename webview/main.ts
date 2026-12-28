@@ -991,9 +991,10 @@ window.addEventListener('message', (ev: MessageEvent<HostToWebview>) => {
       break;
     case 'pdf':
       pdfBtn.hidden = false;
-      pdfBtn.textContent = m.text;
+      pdfBtn.textContent = m.label;
       pdfBtn.className = `pill pdf ${m.tone}`;
       pdfBtn.title = m.tooltip;
+      pdfBtn.setAttribute('aria-label', `${m.label}. ${m.tooltip}`);
       fitToolbar();
       break;
     case 'hint':

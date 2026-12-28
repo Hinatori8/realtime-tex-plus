@@ -12,6 +12,7 @@ import { type Screen, Session } from './session';
 import { pruneReleases } from './prebuilt';
 import { buildFromSource, checkForRtexUpdate, checkSetup, installRtex, selectServerPath, updateRtex } from './setup';
 import { PdfKeeper } from './pdfKeeper';
+import { checkForUpdate, watchForUpdates } from './selfUpdate';
 import { StatusBar } from './statusBar';
 import { WhileLive } from './whileLive';
 
@@ -119,6 +120,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   reg('realtimeTex.selectServerPath', async () => {
     if (await selectServerPath()) await Promise.all(sessions().map((s) => s.restart()));
   });
+  reg('realtimeTex.checkForUpdate', () => checkForUpdate(ctx, (m) => log.appendLine(m), true));
   reg('realtimeTex.selectMainFile', () => selectMainFile());
   reg('realtimeTex.syncToPreview', () => syncToPreview(true));
   reg('realtimeTex.gettingStarted', () => vscode.commands.executeCommand('workbench.action.openWalkthrough', walkthrough(), false));
@@ -180,7 +182,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     void pruneReleases(ctx); // releases an engine still ran on when they were replaced
     void checkForRtexUpdate(ctx, restartAfterBuild);
   }, 15000);
-  context.subscriptions.push({ dispose: () => clearTimeout(updateTimer) });
+  context.subscriptions.push({ dispose: () => clearTimeout(updateTimer) }, watchForUpdates(ctx, (m) => log.appendLine(m)));
   return { session, panel: () => current()?.panel ?? spare, pdf: (main) => pdfs!.state(main) };
 }
 
@@ -237,6 +239,7 @@ function updateUi(): void {
   const s = session();
   statusBar.update(s?.status, !!ed && isTexDocument(ed.document));
   void vscode.commands.executeCommand('setContext', 'realtimeTex.running', !!s?.running);
+  void vscode.commands.executeCommand('setContext', 'realtimeTex.engineReady', !!resolveServer(ctx));
   void whileLive?.changed();
 }
 

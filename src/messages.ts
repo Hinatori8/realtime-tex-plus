@@ -39,7 +39,7 @@ export type HostToWebview =
   | { type: 'config'; follow: boolean; invert: boolean; zoom?: string; main?: string }
   | { type: 'hint'; text: string }
   /** The state of the PDF file (pdfKeeper.ts). */
-  | { type: 'pdf'; text: string; tooltip: string; tone: 'ok' | 'busy' | 'look' | 'warn' }
+  | { type: 'pdf'; label: string; tooltip: string; tone: 'ok' | 'calm' | 'look' | 'warn' }
   | { type: 'reset' };
 
 /** A run of text on a page drawn from the PDF, in sp: left edge, baseline, width, font size. */

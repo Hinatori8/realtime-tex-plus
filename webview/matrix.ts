@@ -13,7 +13,11 @@ interface Cell {
   text: string;
   good: string;
 }
-const make = (text = ''): Cell => ({ text, good: cellOk(text) ? text : '' });
+/** An input holds one line; a line break in a cell is a space to TeX. */
+const make = (source = ''): Cell => {
+  const text = source.replace(/\s*\r?\n\s*/g, ' ');
+  return { text, good: cellOk(text) ? text : '' };
+};
 
 let id = 0;
 let env = 'pmatrix';

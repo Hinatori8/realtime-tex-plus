@@ -3,6 +3,28 @@
 This is the changelog of Realtime TeX Plus, an unofficial fork. Versions 0.0.x are those of the
 original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin).
 
+## 0.2.2
+
+- 「PDF 古い」などの表示をやめ、ボタンの文字を常に **「提出前チェック」** にしました。プレビューが古いように見えてしまうためです。PDFファイルの状態は、印の色と、カーソルを合わせたときの説明で分かります。
+- 打っている途中は、黄色の警告を出しません。自動で更新されないときだけ黄色になります。
+
+English: the PDF button always reads Check Before Handing In; its mark is green when the PDF file is current and yellow only when there is something to look at.
+
+## 0.2.1
+
+- **はじめて使うときの案内を、日本語で分かりやすくしました。** 準備の一覧は「やること」と「準備できているもの」に分かれ、次に選ぶ行が一番上に出ます。Enterを押すだけで進めます。
+- 「使い始める」の画面を、4つの手順に整理しました。
+- 2025年以前の TeX Live は、「準備できている」とは表示しません（ライブ表示には2026以降が必要です）。
+
+English: the setup list and the Get Started page say what to do next, first in the list; an older TeX Live is no longer called ready.
+
+## 0.2.0
+
+- **新しい版を知らせます。** オンラインのとき1日1回GitHubを確認し、新しい版があれば通知します。「更新する」を押すと、ダウンロードして確認し、インストールします。止めるには `realtimeTex.extensionUpdateCheck` を `off` にします。
+- 更新後に、変更点へのリンクを1度だけ表示します。
+
+English: new versions are announced in VS Code (once a day while online) and installed with one click; `realtimeTex.extensionUpdateCheck` turns it off.
+
 ## 0.1.0
 
 First release of the fork, from Realtime TeX 0.0.7 and the changes after it.
@@ -15,6 +37,9 @@ First release of the fork, from Realtime TeX 0.0.7 and the changes after it.
 - While the live preview runs, LaTeX Workshop's auto build is off and comes back when the preview closes (`realtimeTex.pauseLatexWorkshop`), and edited files are saved 3 s after typing stops (`realtimeTex.autoSaveDelay`).
 - A half-typed command (`\frac{`) no longer flashes errors in the Problems panel and the status bar on every key: errors of live edits are shown once typing pauses for `realtimeTex.editor.errorDelay` (500 ms), and disappear at once when fixed.
 - Windows: a PDF that another program (Acrobat) has open no longer breaks the build; the check says so. Linux: copies go to the downloads folder under its own name (`ダウンロード`). WSL and SSH: files are shown in VS Code instead of the system's programs.
+- A PDF is not made again when it is current, and errors here never replace the PDF another tool made of the same text. Input files count also through `\graphicspath`, links and other capitals.
+- Says so when Biber on Windows fails because of a name; TeX Live installs without `unzip` there.
+- Errors of live edits are marked in the right file, at the command they are about.
 - Says so when the original Realtime TeX is installed too, instead of failing on the commands both have.
 
 ## Realtime TeX after 0.0.7

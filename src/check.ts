@@ -1,5 +1,5 @@
 // The checks before handing a document in. Pure module.
-import { LOCKED } from './pdfJobs';
+import { KEPT, LOCKED, NAMES } from './pdfJobs';
 import type { PdfState } from './pdfState';
 import type { Source } from './sources';
 import type { LogReport } from './texLog';
@@ -25,17 +25,24 @@ export const LEFTOVERS = ['TODO', 'FIXME', 'XXX', 'TBD', '要記入', '要確認
 /** Overfull lines from this many pt on are visible in the margin. */
 const OVERFULL_PT = 10;
 
+/** Why there is no new PDF. */
+export function failure(reason: string | undefined): string | undefined {
+  if (reason === LOCKED) return tr('Another program has the PDF open. Close it there, then check again.');
+  if (reason === KEPT) return tr('LaTeX reported errors here, so the PDF another tool made of the same text was left as it is.');
+  return reason || undefined;
+}
+
 export function check(q: { state: PdfState; log: LogReport; sources: readonly Source[]; words?: readonly string[]; reason?: string }): Finding[] {
   const { log, sources } = q;
   const out: Finding[] = [];
   const add = (level: Finding['level'], title: string, detail?: string, places: Place[] = []) => out.push({ level, title, detail, places });
 
-  if (q.state === 'failed') add('stop', tr('The PDF could not be made'), q.reason === LOCKED ? tr('Another program has the PDF open. Close it there, then check again.') : q.reason || tr('The PDF file is from before. Fix the errors in the Problems panel first.'));
+  if (q.state === 'failed') add('stop', tr('The PDF could not be made'), failure(q.reason) ?? tr('The PDF file is from before. Fix the errors in the Problems panel first.'));
   // without a log of the PDF on disk nothing below means anything
   else if (q.state === 'other' || (log.pages === undefined && q.state !== 'missing' && q.state !== 'stale')) add('stop', tr('The PDF could not be checked'), tr('Another tool wrote it in the meantime. Check again.'));
   if (q.state === 'missing') add('stop', tr('There is no PDF yet'), tr('LaTeX did not produce a PDF. Fix the errors in the Problems panel first.'));
   if (q.state === 'stale') add('stop', tr('The PDF is older than the text'), tr('It could not be brought up to date. Fix the errors in the Problems panel first.'));
-  if (q.state === 'bibliography') add('stop', tr('The bibliography is not up to date'), tr('Biber or BibTeX failed. Check the .bib file.'));
+  if (q.state === 'bibliography') add('stop', tr('The bibliography is not up to date'), q.reason === NAMES ? tr('Biber could not open the document, probably because of its name. Move it to a folder and a file name of letters and digits only.') : tr('Biber or BibTeX failed. Check the .bib file.'));
   if (log.errors.length) {
     add('stop', tr('LaTeX reported {0} error(s)', log.errors.length), [...new Set(log.errors.map((e) => e.message))].slice(0, 5).join('\n'));
   }

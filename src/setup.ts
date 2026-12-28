@@ -5,6 +5,7 @@ import { existsSync, promises as fs } from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { activeManaged, cfg, exe, installedRelease, managedBinary, managedCheckout, platformSupported, processEnv, resolveServer, setActiveManaged, texliveInstallerDir } from './config';
+import { tr } from './i18n';
 import { fetchRepoFile, installRelease, latestReleaseTag } from './prebuilt';
 import { isNewer } from './release';
 
@@ -62,28 +63,28 @@ export async function runChecks(ctx: vscode.ExtensionContext): Promise<Check[]> 
   const checks: Check[] = [];
   const supported = platformSupported();
   checks.push({
-    title: 'Operating system',
+    title: tr('Operating system'),
     state: supported ? 'pass' : 'fail',
-    detail: supported ? `${process.platform} is supported` : `rtex runs on Linux, macOS and Windows, not on ${process.platform}.`,
+    detail: supported ? tr('{0} is supported', { linux: 'Linux', darwin: 'macOS', win32: 'Windows' }[process.platform as string] ?? process.platform) : tr('rtex runs on Linux, macOS and Windows, not on {0}.', process.platform),
   });
 
   const server = resolveServer(ctx);
   if (!server) {
     checks.push({
-      title: 'rtex engine',
+      title: tr('rtex engine'),
       state: 'fail',
-      detail: 'not found. Install it once (a download of a few MB), or locate an existing binary.',
-      fix: { label: 'Install rtex', run: () => vscode.commands.executeCommand('realtimeTex.installRtex') },
+      detail: tr('Not installed yet. Select this row to install it (a download of a few MB).'),
+      fix: { label: tr('Install'), run: () => vscode.commands.executeCommand('realtimeTex.installRtex') },
     });
   } else {
     const v = await run(server.path, ['--version']);
     checks.push({
-      title: 'rtex engine',
+      title: tr('rtex engine'),
       state: v.ok ? 'pass' : 'fail',
       detail: v.ok
-        ? `${v.stdout.trim()}${server.kind === 'release' ? ' (release)' : server.kind === 'source' ? ' (built from source)' : ''} — ${server.path}`
-        : `cannot run ${server.path}: ${v.stderr.trim() || 'unknown error'}`,
-      fix: v.ok ? undefined : { label: 'Reinstall rtex', run: () => vscode.commands.executeCommand('realtimeTex.installRtex') },
+        ? `${v.stdout.trim()}${server.kind === 'release' ? '' : server.kind === 'source' ? ' (built from source)' : ''} — ${server.path}`
+        : tr('It does not run: {0}', `${server.path} ${v.stderr.trim()}`),
+      fix: v.ok ? undefined : { label: tr('Install again'), run: () => vscode.commands.executeCommand('realtimeTex.installRtex') },
     });
   }
 
@@ -91,19 +92,19 @@ export async function runChecks(ctx: vscode.ExtensionContext): Promise<Check[]> 
   const lua = await run('lualatex', ['--version'], env);
   if (!lua.ok) {
     checks.push({
-      title: 'LuaLaTeX (TeX Live)',
+      title: tr('LuaLaTeX (TeX Live)'),
       state: 'fail',
-      detail: 'lualatex was not found. Install TeX Live 2026, or set the folder that contains lualatex.',
-      fix: { label: 'Fix…', run: () => fixTexLive(ctx) },
+      detail: tr('Not found. Select this row to install TeX Live 2026 or to say where it is.'),
+      fix: { label: tr('Set up'), run: () => fixTexLive(ctx) },
     });
   } else {
     const first = lua.stdout.split('\n')[0].trim();
     const year = Number(/TeX Live (\d{4})/.exec(lua.stdout)?.[1] ?? 0);
     checks.push({
-      title: 'LuaLaTeX (TeX Live)',
-      state: year && year < 2026 ? 'warn' : 'pass',
-      detail: year && year < 2026 ? `${first} — rtex is tested with TeX Live 2026; older versions may not work` : first,
-      fix: year && year < 2026 ? { label: 'Fix…', run: () => fixTexLive(ctx) } : undefined,
+      title: tr('LuaLaTeX (TeX Live)'),
+      state: year && year < 2026 ? 'fail' : 'pass',
+      detail: year && year < 2026 ? tr('TeX Live {0} is too old for live typing, which needs 2026 or newer. Select this row to set it up.', year) : first,
+      fix: year && year < 2026 ? { label: tr('Set up'), run: () => fixTexLive(ctx) } : undefined,
     });
   }
 
@@ -116,26 +117,26 @@ export async function runChecks(ctx: vscode.ExtensionContext): Promise<Check[]> 
       ) ?? path.resolve(path.dirname(server.path), '..', '..', 'tex');
     const found = texDir ? existsSync(path.join(texDir, 'rtex-dl.lua')) : existsSync(path.join(guess, 'rtex-dl.lua'));
     checks.push({
-      title: 'rtex TeX files',
+      title: tr('Files of the engine'),
       state: found ? 'pass' : texDir ? 'fail' : 'warn',
       detail: found
         ? (texDir ?? guess)
         : texDir
-          ? `${texDir} has no rtex-dl.lua`
-          : 'not next to the binary; rtex uses the folder it was built in (set "Tex Dir" if you moved it)',
-      fix: found ? undefined : { label: 'Set tex/ folder', run: () => vscode.commands.executeCommand('workbench.action.openSettings', 'realtimeTex.texDir') },
+          ? tr('{0} has no rtex-dl.lua', texDir)
+          : tr('Not next to the engine. Set their folder only if the live preview does not start.'),
+      fix: found ? undefined : { label: tr('Set the folder'), run: () => vscode.commands.executeCommand('workbench.action.openSettings', 'realtimeTex.texDir') },
     });
   }
 
   if (lua.ok) {
     const map = await run('kpsewhich', ['pdftex.map'], env);
     checks.push({
-      title: 'Type1 font map',
+      title: tr('Math fonts'),
       state: map.ok && map.stdout.trim() ? 'pass' : 'warn',
       detail:
         map.ok && map.stdout.trim()
-          ? 'math in Computer Modern renders live'
-          : 'pdftex.map not found: pages using classic Computer Modern math are shown from the PDF',
+          ? tr('Computer Modern is shown live')
+          : tr('pdftex.map was not found: pages with Computer Modern math are shown from the PDF'),
     });
   }
   return checks;
@@ -144,25 +145,28 @@ export async function runChecks(ctx: vscode.ExtensionContext): Promise<Check[]> 
 const STATE_ICON: Record<CheckState, string> = { pass: '$(pass-filled)', warn: '$(warning)', fail: '$(error)' };
 
 export async function checkSetup(ctx: vscode.ExtensionContext): Promise<void> {
-  const checks = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Checking Realtime TeX setup…' }, () => runChecks(ctx));
+  const checks = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: tr('Checking the setup…') }, () => runChecks(ctx));
   const ok = checks.every((c) => c.state !== 'fail');
   type Item = vscode.QuickPickItem & { check?: Check; open?: boolean };
-  const items: Item[] = checks.map((c) => ({
-    label: `${STATE_ICON[c.state]} ${c.title}`,
-    detail: c.detail,
-    description: c.fix ? `→ ${c.fix.label}` : undefined,
-    check: c,
-  }));
-  if (ok) items.push({ label: '$(open-preview) Open Live Preview', detail: 'Everything needed is in place.', open: true });
+  const item = (c: Check): Item => ({ label: `${STATE_ICON[c.state]} ${c.title}`, detail: c.detail, description: c.fix ? `→ ${c.fix.label}` : undefined, check: c });
+  const line = (label: string): Item => ({ label, kind: vscode.QuickPickItemKind.Separator });
+  // what is left to do comes first, so Enter does the next thing
+  const todo = checks.filter((c) => c.fix).sort((a, b) => Number(b.state === 'fail') - Number(a.state === 'fail'));
+  const rest = checks.filter((c) => !c.fix);
+  const open: Item[] = ok ? [{ label: `$(open-preview) ${tr('Open Live Preview')}`, detail: tr('Everything needed is in place.'), open: true }] : [];
+  const items: Item[] = [...open, ...(todo.length ? [line(tr(ok ? 'Optional' : 'To do: select a row'))] : []), ...todo.map(item), line(tr('Ready: nothing to do')), ...rest.map(item)];
   const qp = vscode.window.createQuickPick<Item>();
-  qp.title = ok ? 'Realtime TeX is ready' : 'Realtime TeX setup — select an item to fix it';
+  qp.title = ok ? tr('Ready to use') : tr('{0} thing(s) to set up', todo.filter((c) => c.state === 'fail').length || todo.length);
+  qp.placeholder = ok ? tr('Press Enter to go on') : tr('Press Enter to set up the first row');
   qp.items = items;
+  qp.activeItems = items.filter((i) => i.open || i.check).slice(0, 1);
   qp.matchOnDetail = true;
   qp.onDidAccept(() => {
     const it = qp.selectedItems[0];
+    if (!it?.open && !it?.check?.fix) return; // nothing to do there: stay
     qp.hide();
-    if (it?.open) void vscode.commands.executeCommand('realtimeTex.openPreview');
-    else void it?.check?.fix?.run();
+    if (it.open) void vscode.commands.executeCommand('realtimeTex.openPreview');
+    else void it.check?.fix?.run();
   });
   qp.onDidHide(() => qp.dispose());
   qp.show();
@@ -171,21 +175,21 @@ export async function checkSetup(ctx: vscode.ExtensionContext): Promise<void> {
 async function fixTexLive(ctx: vscode.ExtensionContext): Promise<void> {
   const pick = await vscode.window.showQuickPick(
     [
-      { label: '$(folder-opened) I have TeX Live — choose its bin folder…', id: 'choose' },
-      { label: '$(cloud-download) Install a minimal TeX Live 2026 for rtex', description: '≈ 15 min, ≈ 1 GB, no admin rights', id: 'install' },
-      { label: '$(link-external) Download TeX Live from tug.org', id: 'web' },
+      { label: `$(folder-opened) ${tr('I have TeX Live 2026: choose its bin folder…')}`, id: 'choose' },
+      { label: `$(cloud-download) ${tr('Install a small TeX Live 2026 for this extension')}`, description: tr('about 15 min, 1 GB, no admin rights'), id: 'install' },
+      { label: `$(link-external) ${tr('Download the full TeX Live from tug.org')}`, id: 'web' },
     ],
-    { title: 'LuaLaTeX from TeX Live 2026 is needed' },
+    { title: tr('LuaLaTeX of TeX Live 2026 is needed') },
   );
   if (pick?.id === 'choose') {
-    const uri = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, title: 'Folder that contains lualatex (…/texlive/2026/bin/<platform>)' });
+    const uri = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, title: tr('Folder that contains lualatex (…/texlive/2026/bin/<platform>)') });
     if (uri?.[0]) {
       if (!existsSync(path.join(uri[0].fsPath, exe('lualatex')))) {
-        void vscode.window.showWarningMessage(`There is no lualatex in ${uri[0].fsPath}.`);
+        void vscode.window.showWarningMessage(tr('There is no lualatex in {0}.', uri[0].fsPath));
         return;
       }
       await cfg().update('texliveBin', uri[0].fsPath, vscode.ConfigurationTarget.Global);
-      void vscode.window.showInformationMessage('TeX Live folder saved.');
+      void vscode.window.showInformationMessage(tr('TeX Live folder saved.'));
     }
   } else if (pick?.id === 'install') {
     await installTexLive(ctx);
@@ -283,12 +287,13 @@ async function afterInstall(ctx: vscode.ExtensionContext, what: string, onDone: 
   if (cfg().get<string>('serverPath', '')) await cfg().update('serverPath', '', vscode.ConfigurationTarget.Global);
   const lua = await run('lualatex', ['--version'], processEnv(ctx, resolveServer(ctx)));
   if (!lua.ok) {
-    const pick = await vscode.window.showWarningMessage(`${what} is installed. It also needs LuaLaTeX from TeX Live 2026, which was not found.`, 'Fix…');
+    const pick = await vscode.window.showWarningMessage(tr('{0} is installed. LuaLaTeX of TeX Live 2026 is needed too, and was not found.', what), tr('Set up'));
     if (pick) await fixTexLive(ctx);
     return;
   }
+  void vscode.commands.executeCommand('setContext', 'realtimeTex.engineReady', true);
   onDone();
-  const pick = await vscode.window.showInformationMessage(`${what} is installed and ready.`, 'Open Live Preview');
+  const pick = await vscode.window.showInformationMessage(tr('{0} is installed. Open a .tex file and start the live preview.', what), tr('Open Live Preview'));
   if (pick) void vscode.commands.executeCommand('realtimeTex.openPreview');
 }
 
@@ -297,7 +302,7 @@ let downloading = false;
 /** Download the latest prebuilt rtex (`tag` to pick one); false when that did not work. */
 async function downloadRelease(ctx: vscode.ExtensionContext, title: string, onDone: () => void, tag?: string): Promise<boolean> {
   if (downloading) {
-    void vscode.window.showInformationMessage('rtex is already being downloaded.');
+    void vscode.window.showInformationMessage(tr('rtex is already being downloaded.'));
     return false;
   }
   downloading = true;
@@ -312,10 +317,10 @@ async function downloadRelease(ctx: vscode.ExtensionContext, title: string, onDo
     await afterInstall(ctx, `rtex ${res.tag}`, onDone);
     return true;
   }
-  const actions = res.unsupported ? ['Build from Source'] : ['Retry', 'Build from Source'];
-  const pick = await vscode.window.showErrorMessage(`${title} failed. ${res.error}`, ...actions);
-  if (pick === 'Retry') return downloadRelease(ctx, title, onDone, tag);
-  if (pick === 'Build from Source') await buildFromSource(ctx, onDone);
+  const actions = res.unsupported ? [tr('Build from Source')] : [tr('Retry'), tr('Build from Source')];
+  const pick = await vscode.window.showErrorMessage(`${tr('{0}: failed.', title)} ${res.error}`, ...actions);
+  if (pick === tr('Retry')) return downloadRelease(ctx, title, onDone, tag);
+  if (pick === tr('Build from Source')) await buildFromSource(ctx, onDone);
   return false;
 }
 
@@ -330,7 +335,7 @@ export async function installRtex(ctx: vscode.ExtensionContext, onDone: () => vo
     await buildFromSource(ctx, onDone);
     return;
   }
-  await downloadRelease(ctx, 'Installing rtex', onDone);
+  await downloadRelease(ctx, tr('Installing rtex'), onDone);
 }
 
 /** "Install rtex (Build from Source)": clone realtime-tex main and build it with cargo. */
@@ -451,11 +456,11 @@ export async function installTexLive(ctx: vscode.ExtensionContext): Promise<void
   const ok = await runTask('Install TeX Live for rtex', dir, `set -e; ${UNZIP}cd ${sq(dir)}; bash scripts/install-texlive.sh`);
   if (ok) {
     if (cfg().get<string>('texliveBin', '')) await cfg().update('texliveBin', '', vscode.ConfigurationTarget.Global);
-    void vscode.window.showInformationMessage('TeX Live is installed and will be used by the live preview.', 'Open Live Preview').then((p) => {
+    void vscode.window.showInformationMessage(tr('TeX Live is installed and will be used by the live preview.'), tr('Open Live Preview')).then((p) => {
       if (p) void vscode.commands.executeCommand('realtimeTex.openPreview');
     });
   } else {
-    void vscode.window.showErrorMessage('Installing TeX Live failed. The terminal shows what went wrong.');
+    void vscode.window.showErrorMessage(tr('Installing TeX Live failed. The terminal shows what went wrong.'));
   }
 }
 
