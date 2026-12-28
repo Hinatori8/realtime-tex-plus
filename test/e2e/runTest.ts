@@ -15,7 +15,7 @@ async function main(): Promise<void> {
   const workspace = path.join(work, 'report');
   // the full suite deletes files right after closing their preview: nothing may be saved or built then
   const full = !process.env.RTEX_E2E_ONLY;
-  const pictures = process.env.RTEX_E2E_ONLY === 'pictures';
+  const pictures = process.env.RTEX_E2E_ONLY !== undefined;
   if (pictures) mkdirSync(workspace);
   else cpSync(path.join(root, 'test', 'e2e', 'fixture'), workspace, { recursive: true });
   const userData = path.join(work, 'user-data');
@@ -27,14 +27,14 @@ async function main(): Promise<void> {
       'realtimeTex.serverPath': server,
       'realtimeTex.texliveBin': tlbin,
       'realtimeTex.language': pictures ? 'ja' : 'en',
-      ...(pictures ? { 'window.newWindowDimensions': 'maximized', 'editor.minimap.enabled': false, 'editor.wordWrap': 'on', 'editor.fontSize': 14, 'workbench.colorTheme': 'Default Dark Modern' } : {}),
+      ...(pictures ? { 'editor.minimap.enabled': false, 'editor.wordWrap': 'on', 'editor.fontSize': 20, 'editor.lineHeight': 1.6, 'editor.fontFamily': "'DejaVu Sans Mono', 'Noto Sans CJK JP'", 'editor.glyphMargin': false, 'editor.folding': false, 'editor.lineNumbersMinChars': 3, 'editor.lineDecorationsWidth': 6, 'editor.scrollBeyondLastLine': true, 'editor.stickyScroll.enabled': false, 'editor.guides.indentation': false, 'editor.renderLineHighlight': 'none', 'editor.quickSuggestions': { other: 'off', comments: 'off', strings: 'off' }, 'editor.suggestOnTriggerCharacters': false, 'editor.occurrencesHighlight': 'off', 'editor.cursorBlinking': 'solid', 'editor.scrollbar.vertical': 'hidden', 'editor.overviewRulerBorder': false, 'editor.hideCursorInOverviewRuler': true, 'scm.diffDecorations': 'none', 'breadcrumbs.enabled': false, 'workbench.editor.showTabs': 'none', 'workbench.activityBar.location': 'hidden', 'workbench.statusBar.visible': false, 'window.menuBarVisibility': 'hidden', 'window.commandCenter': false, 'workbench.layoutControl.enabled': false, 'window.customTitleBarVisibility': 'never', 'window.titleBarStyle': 'native', 'workbench.colorTheme': 'Default Dark Modern' } : {}),
       ...(full ? { 'realtimeTex.autoSaveDelay': 0, 'realtimeTex.pdf.onClose': false, 'realtimeTex.pdf.delay': 0, 'realtimeTex.pdf.interval': 0 } : {}),
       'realtimeTex.extensionUpdateCheck': 'off',
       'chat.disableAIFeatures': true,
       'workbench.secondarySideBar.defaultVisibility': 'hidden',
       'workbench.startupEditor': 'none',
       'security.workspace.trust.enabled': false,
-      'window.zoomLevel': 0,
+      'window.zoomLevel': 1,
     }),
   );
   try {

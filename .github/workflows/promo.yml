@@ -4,8 +4,7 @@ name: Pictures
 # branch "pictures" to be looked at before they go to docs/.
 on:
   push:
-    branches: [main]
-    paths: [test/e2e/pictures.ts, .github/workflows/pictures.yml]
+    branches: [probe-windows]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +30,7 @@ jobs:
       - name: Install the tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq imagemagick ffmpeg openbox xvfb fonts-noto-cjk
+          sudo apt-get install -yq imagemagick ffmpeg openbox xdotool fonts-dejavu-core xvfb fonts-noto-cjk
 
       - name: Cache TeX Live
         id: tl
@@ -70,15 +69,15 @@ jobs:
 
       - name: Take the pictures
         env:
-          RTEX_E2E_ONLY: pictures
-          RTEX_E2E_SCREEN: 1440x860
-        run: xvfb-run -a -s "-screen 0 1440x860x24" bash -c 'openbox & sleep 1; npm run test:e2e'
+          RTEX_E2E_ONLY: promo
+          TZ: Asia/Tokyo
+          RTEX_E2E_SCREEN: 1000x1060
+        run: xvfb-run -a -s "-screen 0 1000x1060x24" bash -c 'openbox & sleep 1; npm run test:e2e'
 
       - name: Put them on the branch "pictures"
+        if: always()
         run: |
           cd "$RTEX_E2E_OUT"
-          ffmpeg -loglevel error -i typing.mkv -vf "fps=10,scale=1080:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" typing.gif
-          rm typing.mkv; ls -l
           git init -q -b pictures
           git add -A
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Pictures of ${GITHUB_SHA::7}"
