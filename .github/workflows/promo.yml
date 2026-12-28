@@ -70,8 +70,9 @@ jobs:
       - name: Take the pictures
         env:
           RTEX_E2E_ONLY: promo
-          RTEX_E2E_SCREEN: 1000x1000
-        run: xvfb-run -a -s "-screen 0 1000x1000x24" bash -c 'openbox & sleep 1; npm run test:e2e'
+          TZ: Asia/Tokyo
+          RTEX_E2E_SCREEN: 1000x1060
+        run: xvfb-run -a -s "-screen 0 1000x1060x24" bash -c 'openbox & sleep 1; npm run test:e2e'
 
       - name: Put them on the branch "pictures"
         if: always()

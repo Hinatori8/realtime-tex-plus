@@ -6,10 +6,10 @@ import * as vscode from 'vscode';
 import type { Api } from '../../src/extension';
 
 type Wait = (what: string, cond: () => boolean, timeoutMs?: number) => Promise<void>;
-type Op = string | { pair: [string, string] } | { right: number } | { wait: number };
+type Op = string | { cmd: string } | { pair: [string, string] } | { right: number } | { wait: number };
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const body = (s: string) => String.raw`\documentclass[11pt]{ltjsarticle}
-\usepackage[paperwidth=120mm,paperheight=150mm,margin=9mm]{geometry}
+\usepackage[paperwidth=120mm,paperheight=150mm,margin=9mm,top=6mm,nohead,nofoot]{geometry}
 \usepackage{amsmath,bm}
 \begin{document}
 ` + s + '\n\\end{document}\n';
@@ -83,6 +83,7 @@ export async function promo(api: Api, folder: string, waitFor: Wait): Promise<vo
   const type = async (ops: Op[], ms: number) => {
     for (const op of ops) {
       if (typeof op === 'string') for (const c of Array.from(op)) await insert(c), key(), await beat(ms);
+      else if ('cmd' in op) await insert(op.cmd), key(), await beat(ms * 1.6);
       else if ('pair' in op) await insert(op.pair[0] + op.pair[1], op.pair[1].length), key(), await beat(ms * 1.3);
       else if ('right' in op) put(doc.positionAt(doc.offsetAt(vscode.window.activeTextEditor!.selection.active) + op.right)), await beat(ms);
       else await sleep(op.wait);
@@ -120,10 +121,12 @@ export async function promo(api: Api, folder: string, waitFor: Wait): Promise<vo
   const B: Op = { pair: ['{', '}'] };
   await film('live', async () => {
     begin('live');
-    await type(['\\|\\bm', B, 'e', { right: 1 }, '_k\\|_A \\le 2 ', { pair: ['\\left( ', ' \\right)'] }, '\\frac', { pair: ['{', '}{}'] }, '\\sqrt', B, '\\kappa', { right: 1 }, '-1', { right: 2 }, '\\sqrt', B, '\\kappa', { right: 1 }, '+1', { right: 9 }, '^k \\|\\bm', B, 'e', { right: 1 }, '_0\\|_A', { wait: 500 }], 85);
+    const c = (cmd: string): Op => ({ cmd });
+    const p2 = (a: string, b: string): Op => ({ pair: [a, b] });
+    await type([c('\\|'), p2('\\bm{', '}'), 'e', { right: 1 }, c('_k'), c('\\|'), c('_A'), ' ', c('\\le'), ' 2 ', p2('\\left( ', ' \\right)'), p2('\\frac{', '}{}'), p2('\\sqrt{', '}'), c('\\kappa'), { right: 1 }, '-1', { right: 2 }, p2('\\sqrt{', '}'), c('\\kappa'), { right: 1 }, '+1', { right: 9 }, c('^k'), ' ', c('\\|'), p2('\\bm{', '}'), 'e', { right: 1 }, c('_0'), c('\\|'), c('_A'), { wait: 450 }], 130);
     put(at('で押さえられる。'));
     await sleep(300);
-    await type(['条件数 $\\kappa$ が小さいほど、速く収束する。'], 85);
+    await type(['条件数 ', c('$\\kappa$'), ' が小さいほど、速く収束する。'], 95);
     await sleep(1800);
   });
   await shot('live1.png');
@@ -134,7 +137,7 @@ export async function promo(api: Api, folder: string, waitFor: Wait): Promise<vo
   await run('realtimeTex.editMatrix');
   await sleep(4000);
   await shot('matrix0.png');
-  await vscode.env.clipboard.writeText('[4 -1 0 -1; -1 4 -1 0; 0 -1 4 -1; -1 0 -1 4]');
+  await vscode.env.clipboard.writeText('[4 -1 0; -1 4 -1; 0 -1 4]');
   await film('matrix', async () => {
     begin('matrix');
     for (const k of ['4', 'Tab', 'minus', '1', 'Tab', 'minus', '1', 'Tab', '4']) await sh('xdotool', 'key', k), key(), await beat(k === 'Tab' ? 260 : 200);
@@ -167,7 +170,9 @@ export async function promo(api: Api, folder: string, waitFor: Wait): Promise<vo
   await shot('error2.png');
   await run('workbench.action.closePanel');
 
+  await run('editor.action.hideHover');
   // 4. the check
+  await run('vscode.setEditorLayout', { orientation: 1, groups: [{ size: 0.38 }, { size: 0.62 }] });
   await load(CHECK, '\\section');
   let state = '';
   const poll = setInterval(() => void api.pdf(main).then((x) => (state = x.state), () => undefined), 300);
@@ -175,7 +180,6 @@ export async function promo(api: Api, folder: string, waitFor: Wait): Promise<vo
   await film('check', async () => {
     begin('check');
     await run('realtimeTex.check', main);
-    await run('workbench.action.toggleMaximizeEditorGroup');
     await waitFor('the check', () => state === 'flaws', 240000);
     await sleep(3000);
   });
