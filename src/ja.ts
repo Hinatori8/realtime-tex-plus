@@ -253,6 +253,8 @@ export const JA: Record<string, string> = {
   'commented-out inputs': 'コメントアウトされた読み込み',
   '{0} note(s) are still open': 'メモが {0}件 残っています',
   'Delete the note once it is done, or exclude it with ×.': '済んだら、メモの行を消してください。このまま提出してよいメモは、× で除外できます。',
+  '{0} chapter(s) are left out by \\includeonly': '\\includeonly で外れている章が {0}つあります',
+  'They are not in the PDF. If that is what you want, exclude the line with ×.': 'これらの章はPDFに入りません。それでよければ、× で除外できます。',
   '{0} input(s) are commented out': 'コメントアウトされた読み込みが {0}行あります',
   'The file, figure or bibliography of these lines is not read in. Exclude those you mean to leave out with ×.': 'この行のファイル・図・参考文献は、PDFに入りません。入れなくてよいものは、× で除外できます。',
   'The first {0} are shown.': '最初の {0}行だけを表示しています。',

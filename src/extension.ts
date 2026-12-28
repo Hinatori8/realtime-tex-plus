@@ -11,7 +11,7 @@ import { ResourceLoader } from './resources';
 import { findMainFile, isMainFile, PREVIEW_WRAPPER, previewWrapper } from './root';
 import { type Screen, Session } from './session';
 import { pruneReleases } from './prebuilt';
-import { buildFromSource, checkForRtexUpdate, checkSetup, installRtex, selectServerPath, updateRtex } from './setup';
+import { buildFromSource, checkSetup, installRtex, selectServerPath, updateRtex, watchForRtexUpdates } from './setup';
 import { PdfKeeper } from './pdfKeeper';
 import { checkForUpdate, watchForUpdates } from './selfUpdate';
 import { StatusBar } from './statusBar';
@@ -123,7 +123,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   reg('realtimeTex.selectServerPath', async () => {
     if (await selectServerPath()) await Promise.all(sessions().map((s) => s.restart()));
   });
-  reg('realtimeTex.checkForUpdate', () => checkForUpdate(ctx, (m) => log.appendLine(m), true));
+  reg('realtimeTex.checkForUpdate', () => checkForUpdate(ctx, (m) => log.appendLine(m)));
   reg('realtimeTex.selectMainFile', () => selectMainFile());
   reg('realtimeTex.syncToPreview', () => syncToPreview(true));
   reg('realtimeTex.gettingStarted', () => vscode.commands.executeCommand('workbench.action.openWalkthrough', walkthrough(), false));
@@ -180,12 +180,10 @@ export function activate(context: vscode.ExtensionContext): Api {
   }
   updateUi();
   void welcome();
-  // look for a newer engine once things have settled
-  const updateTimer = setTimeout(() => {
-    void pruneReleases(ctx); // releases an engine still ran on when they were replaced
-    void checkForRtexUpdate(ctx, restartAfterBuild);
-  }, 15000);
-  context.subscriptions.push({ dispose: () => clearTimeout(updateTimer) }, watchForUpdates(ctx, (m) => log.appendLine(m)));
+  // releases an engine still ran on when they were replaced
+  const pruneTimer = setTimeout(() => void pruneReleases(ctx), 15000);
+  // new versions of the engine and of this extension, once things have settled
+  context.subscriptions.push({ dispose: () => clearTimeout(pruneTimer) }, watchForRtexUpdates(ctx, restartAfterBuild), watchForUpdates(ctx, (m) => log.appendLine(m)));
   return { session, panel: () => current()?.panel ?? spare, pdf: (main) => pdfs!.state(main) };
 }
 

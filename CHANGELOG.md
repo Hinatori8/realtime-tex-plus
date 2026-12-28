@@ -3,6 +3,14 @@
 This is the changelog of Realtime TeX Plus, an unofficial fork. Versions 0.0.x are those of the
 original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin).
 
+## 0.3.1
+
+- **新しい版に、次に起動したときに気づけます。** これまでは1日1回の確認でしたが、起動のたびに確認します。同じ版の通知は1日1回までです。オフラインで起動したときは、つながってから確認します。
+- エンジン（rtex）の更新も、同じ動きにしました。VSCodeを開いたままでも、約1日ごとに確認します。
+- **提出前チェックが、`\includeonly` で外した章の中を調べなくなりました。** PDFに入らない章の問題は並べず、外れている章があることだけを1行で知らせます。コメントアウトした `\input` の先は、これまでどおり中を調べません。どちらも、元に戻すと中の問題が出ます。
+
+English: new versions of the extension and of the engine are looked for at every start (once online) instead of once a day; the same version is offered at most once a day. Check Before Handing In names the chapters left out by `\includeonly` instead of looking into them.
+
 ## 0.3.0
 
 - **行にメモを付けられます。** 行を選んで **Ctrl+Alt+U**（Macは Cmd+Alt+U）、または右クリックの「この行にメモを付ける・直す」。「ここに実験のあと値を書く」のようなメモが、その行の上に `% メモ: …` というコメントで入り、黄色で表示されます。PDFには印刷されません。

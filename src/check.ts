@@ -39,7 +39,9 @@ export function failure(reason: string | undefined): string | undefined {
 }
 
 export function check(q: { state: PdfState; log: LogReport; sources: readonly Source[]; words?: readonly string[]; reason?: string; excluded?: readonly string[] }): Finding[] {
-  const { log, sources } = q;
+  const { log } = q;
+  // chapters left out by \includeonly are not in the PDF: that they are missing is all there is to say
+  const sources = q.sources.filter((s) => !s.out);
   const out: Finding[] = [];
   const add = (level: Finding['level'], title: string, detail?: string, places: Place[] = []) => out.push({ level, title, detail, places });
 
@@ -75,6 +77,8 @@ export function check(q: { state: PdfState; log: LogReport; sources: readonly So
   list('warn', open('memo'), '{0} note(s) are still open', 'Delete the note once it is done, or exclude it with ×.');
   list('warn', open('left'), '{0} line(s) look like notes left behind', 'They are printed in the PDF.');
   list('warn', open('input'), '{0} input(s) are commented out', 'The file, figure or bibliography of these lines is not read in. Exclude those you mean to leave out with ×.');
+  const left = sources.find((s) => s.only)?.only?.left ?? [];
+  if (open('only').length) add('warn', tr('{0} chapter(s) are left out by \\includeonly', left.length), `${left.slice(0, 20).join(', ')}${left.length > 20 ? ', …' : ''}\n${tr('They are not in the PDF. If that is what you want, exclude the line with ×.')}`, open('only'));
   const wide = log.overfull.filter((o) => o.pt >= OVERFULL_PT);
   if (wide.length) {
     const max = Math.max(...wide.map((o) => o.pt));
@@ -87,21 +91,22 @@ export function check(q: { state: PdfState; log: LogReport; sources: readonly So
 }
 
 const MAX_PLACES = 50;
-/** memo: see memo.ts. left: printed. input: a commented-out \input and the like. note: TODO in a comment. */
-type Remark = 'memo' | 'left' | 'input' | 'note';
+/** memo: see memo.ts. left: printed. input: a commented-out \input and the like.
+ * only: an \includeonly that leaves chapters out. note: TODO in a comment. */
+type Remark = 'memo' | 'left' | 'input' | 'only' | 'note';
 
 /** Commands whose content is missing from the PDF once they are commented out. */
 const READS = /\\(?:input|include|subfile|subfileinclude|(?:sub)?(?:import|includefrom|inputfrom)|includegraphics|includepdf|lstinputlisting|inputminted|verbatiminput|VerbatimInput|bibliography|addbibresource|printbibliography)(?![A-Za-z])/;
 
 /** What the user wrote and may have forgotten. Each place has an id that stays when lines move. */
 function remarks(sources: readonly Source[], words: readonly string[]): Record<Remark, Place[]> {
-  const out: Record<Remark, Place[]> = { memo: [], left: [], input: [], note: [] };
+  const out: Record<Remark, Place[]> = { memo: [], left: [], input: [], only: [], note: [] };
   const dir = sources.length ? path.dirname(sources[0].file) : '';
   for (const s of sources) {
     const same = new Map<string, Place[]>();
-    const put = (kind: Remark, line: number, text: string) => {
+    const put = (kind: Remark, line: number, text: string, about = text) => {
       const p: Place = { file: s.file, line: line + 1, text: text.slice(0, 120) };
-      const k = JSON.stringify([kind, path.relative(dir, s.file).replace(/\\/g, '/'), text]);
+      const k = JSON.stringify([kind, path.relative(dir, s.file).replace(/\\/g, '/'), about]);
       same.set(k, [...(same.get(k) ?? []), p]);
       out[kind].push(p);
     };
@@ -116,6 +121,8 @@ function remarks(sources: readonly Source[], words: readonly string[]): Record<R
       else if (READS.test(hidden(raw, seen))) put('input', i, raw.trim());
       else if (!printed && hasWord(raw, words)) put('note', i, raw.trim());
     });
+    // excluded for these chapters only: when another one is left out, it is shown again
+    if (s.only) put('only', s.only.line - 1, s.only.text, s.only.left.join());
     // equal lines are told apart by their order and number: once one comes or goes, all are
     // shown again, so that excluding one never hides another
     for (const [k, places] of same) places.forEach((p, i) => (p.id = `${k}${i + 1}/${places.length}`));

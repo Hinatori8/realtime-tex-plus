@@ -8,6 +8,7 @@ import { activeManaged, cfg, exe, installedRelease, managedBinary, managedChecko
 import { tr } from './i18n';
 import { fetchRepoFile, installRelease, latestReleaseTag } from './prebuilt';
 import { isNewer } from './release';
+import { watch, type Newer } from './updateLook';
 
 const REPO_URL = 'https://github.com/HenryXiaoYang/realtime-tex';
 const BRANCH = 'main';
@@ -403,35 +404,42 @@ export async function updateRtex(ctx: vscode.ExtensionContext, onDone: () => voi
 }
 
 const LAST_CHECK = 'realtimeTex.lastUpdateCheck';
-const DAY = 24 * 60 * 60 * 1000;
 
-/** Look for a newer rtex (at most once a day) and act on `realtimeTex.updateCheck`: a newer
- * release for a downloaded rtex, new commits on main for one built from source. */
-export async function checkForRtexUpdate(ctx: vscode.ExtensionContext, onDone: () => void): Promise<void> {
-  const mode = cfg().get<string>('updateCheck', 'notify');
-  const kind = activeManaged(ctx);
-  if (mode === 'off' || !kind || cfg().get<string>('serverPath', '')) return;
-  const last = ctx.globalState.get<number>(LAST_CHECK, 0);
-  if (Date.now() - last < DAY) return;
-  void ctx.globalState.update(LAST_CHECK, Date.now());
-  let what: string;
-  if (kind === 'release') {
-    const latest = await latestReleaseTag().catch(() => undefined);
-    if (!latest || !isNewer(latest, installedRelease(ctx))) return; // offline or up to date
-    what = `rtex ${latest} is available`;
-  } else {
-    const dir = managedCheckout(ctx);
-    const fetch = await run('git', ['-C', dir, 'fetch', '--depth', '1', 'origin', BRANCH], undefined, 30000);
-    if (!fetch.ok) return; // offline: try again another day
-    const [head, latest] = await Promise.all([run('git', ['-C', dir, 'rev-parse', 'HEAD']), run('git', ['-C', dir, 'rev-parse', 'FETCH_HEAD'])]);
-    if (!head.ok || !latest.ok || head.stdout.trim() === latest.stdout.trim()) return;
-    const subject = (await run('git', ['-C', dir, 'log', '-1', '--format=%s', 'FETCH_HEAD'])).stdout.trim();
-    what = `A newer rtex engine is available${subject ? `: “${subject}”` : ''}`;
+/** Look for a newer rtex and act on `realtimeTex.updateCheck`: a newer release for a downloaded
+ * rtex, new commits on main for one built from source. */
+export function watchForRtexUpdates(ctx: vscode.ExtensionContext, onDone: () => void): vscode.Disposable {
+  const mode = () => cfg().get<string>('updateCheck', 'notify');
+  return watch(
+    {
+      store: ctx.globalState,
+      key: LAST_CHECK,
+      enabled: () => mode() !== 'off' && !!activeManaged(ctx) && !cfg().get<string>('serverPath', ''),
+      newest: () => newerRtex(ctx),
+      offer: ({ text }) => void (mode() === 'auto' ? updateRtex(ctx, onDone) : offerRtex(ctx, text, onDone)),
+    },
+    15_000,
+  );
+}
+
+async function newerRtex(ctx: vscode.ExtensionContext): Promise<Newer | undefined> {
+  if (activeManaged(ctx) === 'release') {
+    const latest = await latestReleaseTag();
+    return isNewer(latest, installedRelease(ctx)) ? { id: latest, text: `rtex ${latest} is available` } : undefined;
   }
-  if (mode === 'auto') {
-    await updateRtex(ctx, onDone);
-    return;
-  }
+  const dir = managedCheckout(ctx);
+  const git = async (...args: string[]): Promise<string> => {
+    const r = await run('git', ['-C', dir, ...args], undefined, 30000);
+    if (!r.ok) throw new Error(`git ${args[0]} failed`);
+    return r.stdout.trim();
+  };
+  await git('fetch', '--depth', '1', 'origin', BRANCH);
+  const latest = await git('rev-parse', 'FETCH_HEAD');
+  if ((await git('rev-parse', 'HEAD')) === latest) return undefined;
+  const subject = await git('log', '-1', '--format=%s', 'FETCH_HEAD');
+  return { id: latest, text: `A newer rtex engine is available${subject ? `: “${subject}”` : ''}` };
+}
+
+async function offerRtex(ctx: vscode.ExtensionContext, what: string, onDone: () => void): Promise<void> {
   const pick = await vscode.window.showInformationMessage(`${what}.`, 'Update Now', 'Later', "Don't Check");
   if (pick === 'Update Now') await updateRtex(ctx, onDone);
   else if (pick === "Don't Check") await cfg().update('updateCheck', 'off', vscode.ConfigurationTarget.Global);

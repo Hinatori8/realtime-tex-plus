@@ -285,7 +285,7 @@ function body(v: Verdict, findings: readonly Finding[], facts: [string, string][
       ['bibliography', !has(re('The bibliography is not up to date')) && !has(re('{0} citation(s) are not in the bibliography'))],
       ['missing characters', !has(re('Characters are missing in the PDF: {0}'))],
       ['notes left behind', !has(re('{0} line(s) look like notes left behind')) && !has(re('{0} note(s) are still open'))],
-      ['commented-out inputs', !has(re('{0} input(s) are commented out'))],
+      ['commented-out inputs', !has(re('{0} input(s) are commented out')) && !has(re('{0} chapter(s) are left out by \\includeonly'))],
     ] as [string, boolean][]
   ).map(([t, good]) => `<li class="${good ? 'good' : 'bad'}"><b>${good ? '✓' : '!'}</b> ${esc(tr(t))}</li>`);
   // nothing was looked at, so claim nothing

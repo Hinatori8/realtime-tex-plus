@@ -1,52 +1,61 @@
 // New versions of this extension. It is not on the Marketplace, so VS Code does not update it:
-// ask GitHub once a day, say so, and install the new .vsix when the user wants it.
+// ask GitHub after every start, say so, and install the new .vsix when the user wants it.
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { cfg } from './config';
 import { tr } from './i18n';
 import { download, getText, latestTagOf, sha256File } from './prebuilt';
-import { isNewer, lookDue, sha256For } from './release';
+import { isNewer, sha256For } from './release';
+import { answered, mayTell, watch } from './updateLook';
 
 const REPO = 'Hinatori8/realtime-tex-plus';
 const LAST = 'realtimeTex.self.lastCheck';
 const SKIP = 'realtimeTex.self.skip';
 const SEEN = 'realtimeTex.self.version';
-/** How often to see whether a check is due; also how soon to try again after being offline. */
-const LOOK_MS = 30 * 60_000;
 
 const versionOf = (ctx: vscode.ExtensionContext): string => String(ctx.extension.packageJSON.version);
 const page = (tag: string): vscode.Uri => vscode.Uri.parse(`https://github.com/${REPO}/releases/tag/${encodeURIComponent(tag)}`);
 
 export function watchForUpdates(ctx: vscode.ExtensionContext, log: (message: string) => void): vscode.Disposable {
   void sayUpdated(ctx);
-  const look = () => {
-    if (cfg().get<string>('extensionUpdateCheck', 'notify') !== 'off' && lookDue(Date.now(), ctx.globalState.get<number>(LAST))) void checkForUpdate(ctx, log, false);
-  };
-  const first = setTimeout(look, 20_000);
-  const timer = setInterval(look, LOOK_MS);
-  return { dispose: () => (clearTimeout(first), clearInterval(timer)) };
+  return watch(
+    {
+      store: ctx.globalState,
+      key: LAST,
+      enabled: () => cfg().get<string>('extensionUpdateCheck', 'notify') !== 'off',
+      newest: async () => {
+        const tag = await latestTagOf(REPO);
+        return isNewer(tag, versionOf(ctx)) && ctx.globalState.get<string>(SKIP) !== tag ? { id: tag, text: tag } : undefined;
+      },
+      offer: ({ id }) => void offer(ctx, id, log),
+    },
+    20_000,
+  );
 }
 
-/** `asked`: the user wants an answer in any case. */
-export async function checkForUpdate(ctx: vscode.ExtensionContext, log: (message: string) => void, asked: boolean): Promise<void> {
+/** The command: the user wants an answer in any case. */
+export async function checkForUpdate(ctx: vscode.ExtensionContext, log: (message: string) => void): Promise<void> {
   let tag: string;
   try {
     tag = await latestTagOf(REPO);
   } catch (e) {
-    // offline: the next look tries again
-    if (asked) void vscode.window.showErrorMessage(tr('Could not reach GitHub to look for a new version: {0}', message(e)));
+    void vscode.window.showErrorMessage(tr('Could not reach GitHub to look for a new version: {0}', message(e)));
     return;
   }
-  // another window may have asked meanwhile
-  const due = lookDue(Date.now(), ctx.globalState.get<number>(LAST));
-  await ctx.globalState.update(LAST, Date.now());
+  const now = Date.now();
+  await answered(ctx.globalState, LAST, now);
   const have = versionOf(ctx);
   if (!isNewer(tag, have)) {
-    if (asked) void vscode.window.showInformationMessage(tr('Realtime TeX Plus is up to date ({0}).', have));
+    void vscode.window.showInformationMessage(tr('Realtime TeX Plus is up to date ({0}).', have));
     return;
   }
-  if (!asked && (!due || ctx.globalState.get<string>(SKIP) === tag)) return;
+  await mayTell(ctx.globalState, LAST, tag, now);
+  await offer(ctx, tag, log);
+}
+
+async function offer(ctx: vscode.ExtensionContext, tag: string, log: (message: string) => void): Promise<void> {
+  const have = versionOf(ctx);
   log(`[update] ${tag} is available (this is ${have})`);
   const [now, what, skip] = [tr('Update Now'), tr("What's New"), tr('Skip This Version')];
   const say = () => vscode.window.showInformationMessage(tr('Realtime TeX Plus {0} is available (you have {1}).', tag.replace(/^v/, ''), have), now, what, skip);

@@ -2,7 +2,7 @@
   "name": "realtime-tex-plus",
   "displayName": "Realtime TeX Plus",
   "description": "Live LaTeX preview as you type, a check before you hand the PDF in, and matrices as tables. An unofficial fork of Realtime TeX. / 打つそばから組版されるLaTeXプレビュー、提出前チェック、行列の表編集",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "hinatori8",
   "license": "MIT",
   "repository": {
@@ -343,7 +343,7 @@
             "off"
           ],
           "enumDescriptions": [
-            "Once a day while online, say when a new version is out and offer to install it",
+            "Look at every start while online, and offer a new version (the same one at most once a day)",
             "Never check; use the command"
           ],
           "default": "notify",
@@ -358,8 +358,8 @@
             "off"
           ],
           "enumDescriptions": [
-            "Once a day, say when a newer rtex is available and offer to update",
-            "Once a day, update rtex by itself when a newer one is available",
+            "Look at every start while online, and offer a newer rtex (the same one at most once a day)",
+            "Look at every start while online, and update rtex by itself when a newer one is available",
             "Never check; update with the command only"
           ],
           "default": "notify",

@@ -30,7 +30,7 @@ Please report problems of this fork [here](https://github.com/Hinatori8/realtime
 
 ## Install
 
-Not on the Marketplace; from 0.2.0 on, the extension says when a new version is out (once a day while online) and installs it with one click. Download the `.vsix` from [Releases](https://github.com/Hinatori8/realtime-tex-plus/releases/latest),
+Not on the Marketplace; from 0.2.0 on, the extension says when a new version is out (it looks at every start while online) and installs it with one click. Download the `.vsix` from [Releases](https://github.com/Hinatori8/realtime-tex-plus/releases/latest),
 then run **Extensions: Install from VSIX…** in VS Code. Uninstall the original Realtime TeX first: both use the same commands.
 
 1. Open a folder with a LaTeX project and a `.tex` file in it.
@@ -62,7 +62,7 @@ characters of the system's language; use letters and digits if the bibliography 
 | **Links** | Click a link made by `hyperref` (`\href`, `\url`, `\ref`, a table of contents entry, …) to open it or jump within the document. Use the mouse back button to return after an internal jump (up to 50 positions). Links match the displayed layout; a link inside a paragraph you are editing reappears when the full compile catches up. |
 | **Jump to source** | Double-click (or Ctrl/Cmd+click) a word in the preview: the cursor lands on that character in the source. |
 | **Zoom** | Ctrl + mouse wheel, Ctrl + = / − / 0 |
-| **Check Before Handing In** | Makes `main.pdf` again and checks it (also **Ctrl+Alt+E**). Its mark is green when the file shows the text as it is now, and yellow when there is something to look at. It also lists notes on lines and commented-out `\input`, `\includegraphics` and the like; × excludes a line, **Put back** undoes that. |
+| **Check Before Handing In** | Makes `main.pdf` again and checks it (also **Ctrl+Alt+E**). Its mark is green when the file shows the text as it is now, and yellow when there is something to look at. It also lists notes on lines and commented-out `\input`, `\includegraphics` and the like, and chapters left out by `\includeonly`, without looking into files that are not read; × excludes a line, **Put back** undoes that. |
 | **Notes on lines** | **Ctrl+Alt+U** (**Cmd+Alt+U**) writes a note about the selected line above it, as a `% MEMO: …` comment that is not printed. The check lists it until you delete it; the same keys change it, and emptying it deletes it. |
 | **Edit matrix** | **Ctrl+Alt+M** (**Cmd+Alt+M**) in or next to a matrix opens it as a table. |
 | **Errors** | LaTeX errors and warnings appear in the Problems panel and as squiggles. |
@@ -124,8 +124,8 @@ live on top.
 | `realtimeTex.texliveBin` | *(PATH)* | Folder containing `lualatex`. |
 | `realtimeTex.texDir` | *(auto)* | rtex's `tex/` support files. Only needed if you moved the binary away from them. |
 | `realtimeTex.installFrom` | `release` | What **Install rtex** does: `release` downloads the prebuilt engine, `source` builds realtime-tex `main` with `cargo`. |
-| `realtimeTex.extensionUpdateCheck` | `notify` | Look for new versions of this extension once a day: `notify` or `off`. |
-| `realtimeTex.updateCheck` | `notify` | Once a day, check for a newer engine (a new release, or new commits on `main` for a source build): `notify` offers the update, `auto` updates by itself, `off` never checks. The setting has an **Update rtex now** link. |
+| `realtimeTex.extensionUpdateCheck` | `notify` | Look for new versions of this extension at every start while online: `notify` (the same version at most once a day) or `off`. |
+| `realtimeTex.updateCheck` | `notify` | At every start while online, check for a newer engine (a new release, or new commits on `main` for a source build): `notify` offers the update (the same one at most once a day), `auto` updates by itself, `off` never checks. The setting has an **Update rtex now** link. |
 | `realtimeTex.engine.eligibility` | `probe` | How rtex picks the parts that update live: `probe` (compare a live result with the last full compile) or `allowlist` (only known-safe commands). |
 | `realtimeTex.engine.fastBudgetMs` | `50` | Time budget for re-typesetting one part live; a part that takes longer three times in a row waits for the full compile. |
 | `realtimeTex.engine.pictureCache` | `true` | Reuse unchanged TikZ pictures from the previous full compile. |

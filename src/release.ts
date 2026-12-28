@@ -74,8 +74,19 @@ export function latestWithAsset(releases: unknown, asset: string | undefined): s
   return undefined;
 }
 
-/** Whether to look for a new version again: a day after the last look that got an answer (or when
- * the clock was set back). */
+/** Whether to look for a new version again in a window that stays open: a day after the last look
+ * that got an answer (or when the clock was set back). */
 export function lookDue(now: number, last: number | undefined): boolean {
   return last === undefined || now - last >= 24 * 60 * 60 * 1000 || now < last;
+}
+
+/** The version last offered, and when. */
+export interface Told {
+  id: string;
+  at: number;
+}
+
+/** Whether to offer version `id`: at once when it is another one than last time, else once a day. */
+export function tellDue(now: number, told: Told | undefined, id: string): boolean {
+  return told?.id !== id || lookDue(now, told.at);
 }

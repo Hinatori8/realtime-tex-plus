@@ -120,3 +120,58 @@ test('every Japanese text keeps the placeholders of the English one', () => {
   setLang('ja');
   assert.equal(tr('Live · {0} ms', 1.2), 'ライブ 1.2 ms');
 });
+
+test('a file whose \\input is commented out is not looked into until it is read again', async () => {
+  const found = async (line: string) => {
+    const files: Record<string, string> = {
+      '/d/main.tex': `\\documentclass{article}\n\\begin{document}\n${line}\n\\end{document}`,
+      '/d/1.tex': 'TODO\n% TODO\n% メモ: x\n% \\input{2}\n\\input{3}',
+      '/d/3.tex': 'TODO',
+    };
+    const sources = await readSources(path.resolve('/d/main.tex'), async (f) => files[f.replace(/^[A-Z]:/i, '').replace(/\\/g, '/')]);
+    return check({ state: 'current', log: parseLog('Output written on main.pdf (1 page, 9 bytes).'), sources }).flatMap((f) => f.places.map((p) => `${path.basename(p.file)}:${p.line}`));
+  };
+  for (const off of ['% \\input{1.tex}', '%\\include{1}', 'text % \\input{1}', '\\iffalse \\input{1} \\fi', '\\begin{comment} \\input{1} \\end{comment}']) assert.deepEqual(await found(off), ['main.tex:3'], off);
+  assert.deepEqual((await found('\\input{1.tex}')).sort(), ['1.tex:1', '1.tex:2', '1.tex:3', '1.tex:4', '3.tex:1']);
+});
+
+test('chapters left out by \\includeonly are named, not looked into', async () => {
+  const look = async (pre: string, body: string, excluded: string[] = []) => {
+    const files: Record<string, string> = {
+      '/d/main.tex': `\\documentclass{book}\n${pre}\n\\begin{document}\n${body}\n\\end{document}`,
+      '/d/pre.tex': '\\includeonly{2}',
+      '/d/1.tex': 'TODO\n\\input{1a}\n\\input{both}',
+      '/d/1a.tex': 'TODO',
+      '/d/both.tex': 'TODO',
+      '/d/2.tex': 'TODO\n\\input{both}',
+      '/d/graphics.tex': 'TODO',
+    };
+    const sources = await readSources(path.resolve('/d/main.tex'), async (f) => files[f.replace(/^[A-Z]:/i, '').replace(/\\/g, '/')]);
+    const found = check({ state: 'current', log: parseLog('Output written on main.pdf (1 page, 9 bytes).'), sources, excluded });
+    const only = found.find((f) => /includeonly/.test(f.title));
+    return { files: sources.length, only, places: found.filter((f) => f !== only && !f.excluded).flatMap((f) => f.places.map((p) => path.basename(p.file))).sort() };
+  };
+  const both = '\\include{1}\n\\include{2}';
+  const r = await look('\\includeonly{2}', both);
+  assert.equal(r.files, 5, 'whether the PDF is current still looks at all of them');
+  assert.deepEqual(r.places, ['2.tex', 'both.tex']);
+  assert.equal(r.only?.title, '1 chapter(s) are left out by \\includeonly');
+  assert.match(r.only!.detail!, /^1\n/);
+  assert.deepEqual(r.only!.places.map((p) => [path.basename(p.file), p.line, p.text]), [['main.tex', 2, '\\includeonly{2}']]);
+  assert.equal((await look('\\input{pre}', both)).only?.places[0].line, 1, 'in a preamble of its own');
+  // on several lines, one of them commented out
+  assert.deepEqual((await look('\\includeonly{%\n  2,\n  % 1,\n}', both)).places, ['2.tex', 'both.tex']);
+  // excluded: for these chapters only
+  const id = r.only!.places[0].id!;
+  assert.equal((await look('\\includeonly{2}', both, [id])).only, undefined);
+  assert.match((await look('\\includeonly{}', both, [id])).only!.detail!, /^1, 2\n/);
+  // everything is read
+  for (const pre of ['', '% \\includeonly{2}', '\\includeonly{1,./2.tex}', '\\includeonly{\\chapters}']) {
+    const all = await look(pre, both);
+    assert.deepEqual([all.places, all.only], [['1.tex', '1a.tex', '2.tex', 'both.tex'], undefined], pre);
+  }
+  // it is about \include, not \input
+  assert.deepEqual((await look('\\includeonly{2}', '\\input{1}')).places, ['1.tex', '1a.tex', 'both.tex']);
+  // \includegraphics is no \include of graphics.tex
+  assert.deepEqual((await look('', '\\includegraphics{a}')).places, []);
+});
