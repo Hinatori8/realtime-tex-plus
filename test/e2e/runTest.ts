@@ -15,7 +15,7 @@ async function main(): Promise<void> {
   const workspace = path.join(work, 'report');
   // the full suite deletes files right after closing their preview: nothing may be saved or built then
   const full = !process.env.RTEX_E2E_ONLY;
-  const pictures = process.env.RTEX_E2E_ONLY !== undefined;
+  const pictures = ['pictures', 'promo'].includes(process.env.RTEX_E2E_ONLY ?? '');
   if (pictures) mkdirSync(workspace);
   else cpSync(path.join(root, 'test', 'e2e', 'fixture'), workspace, { recursive: true });
   const userData = path.join(work, 'user-data');
@@ -34,7 +34,7 @@ async function main(): Promise<void> {
       'workbench.secondarySideBar.defaultVisibility': 'hidden',
       'workbench.startupEditor': 'none',
       'security.workspace.trust.enabled': false,
-      'window.zoomLevel': 1,
+      'window.zoomLevel': pictures ? 1 : 0,
     }),
   );
   try {
