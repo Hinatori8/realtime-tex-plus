@@ -54,7 +54,7 @@
 | **LuaLaTeX** | **TeX Live 2023 以降**。pLaTeX・upLaTeX の文書には使えません |
 | **エンジン（rtex）** | プレビュー画面のボタンから自動で入ります（作者の配布物をSHA-256で確認します） |
 
-- **Ubuntu 24.04 以降**: `apt` の TeX Live が使えます（`sudo apt install texlive-luatex texlive-lang-japanese texlive-latex-extra biber`）。
+- **Ubuntu 24.04 以降**: `apt` の TeX Live が使えます（`sudo apt install texlive-luatex texlive-lang-japanese texlive-latex-extra texlive-bibtex-extra biber`）。
 - **Ubuntu 22.04 以前**: `apt` の TeX Live は古くて使えません。先に `sudo apt install curl` を実行し、拡張の「Check Setup」から専用の最小構成（約1GB、管理者権限不要）を入れてください。
 - **Windows**: 拡張から TeX Live を入れる場合は [Git for Windows](https://git-scm.com/download/win) も必要です。TeX Live 2023 以降が既にあれば不要です。
 - **最小構成に入っているもの**: LuaTeX-ja（`ltjsarticle` など）と主なパッケージです。`jlreq` などは入っていないので、必要なら [TeX Live の完全版](https://www.tug.org/texlive/) を入れてください。
