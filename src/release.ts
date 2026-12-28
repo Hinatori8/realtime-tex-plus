@@ -1,6 +1,16 @@
 // Prebuilt rtex from realtime-tex's GitHub releases: which archive fits this machine, and the
 // version and checksum arithmetic around it. Pure module.
 
+/** The oldest TeX Live the engine is tested with (.github/workflows/e2e.yml). */
+export const MIN_TEXLIVE = 2023;
+
+/** The year of a TeX Live older than that, given what `lualatex --version` says; undefined when it
+ * is new enough or no TeX Live (MiKTeX). */
+export function tooOld(version: string): number | undefined {
+  const year = Number(/TeX Live (\d{4})/.exec(version)?.[1]);
+  return year < MIN_TEXLIVE ? year : undefined;
+}
+
 export const RELEASES_API = 'https://api.github.com/repos/HenryXiaoYang/realtime-tex/releases?per_page=10';
 export const RELEASE_DOWNLOAD = 'https://github.com/HenryXiaoYang/realtime-tex/releases/download';
 

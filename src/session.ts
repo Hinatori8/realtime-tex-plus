@@ -4,6 +4,7 @@ import { execFile } from 'child_process';
 import { existsSync, promises as fs, rmSync } from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { MIN_TEXLIVE } from './release';
 import { PreviewModel } from '../webview/model';
 import { buildDirFor, debugDir, engineArgs, errorDelayMs, exportPathFor, processEnv, resolveServer, ServerLocation } from './config';
 import { ShadowText } from './edits';
@@ -678,7 +679,7 @@ export class Session implements vscode.Disposable {
       if (texError) advice = `LaTeX stopped: ${texError.trim()}`;
       else if (/produced no .*rtex\.json/i.test(reason)) {
         advice =
-          "LuaLaTeX ran but rtex's capture did not. This usually means LuaLaTeX is older than TeX Live 2026, rtex's tex/ folder was not found, or LaTeX stopped before \\begin{document}.";
+          `LuaLaTeX ran but rtex's capture did not. This usually means LuaLaTeX is older than TeX Live ${MIN_TEXLIVE}, rtex's tex/ folder was not found, or LaTeX stopped before \\begin{document}.`;
       } else if (/spawning lualatex/i.test(reason)) advice = 'LuaLaTeX could not be started.';
       else advice = `The full compile could not run: ${firstLine(reason)}`;
     } else if (first) {
@@ -1031,7 +1032,7 @@ export function explainStartupFailure(stderr: string): { message: string; action
   if (/lualatex not found/i.test(stderr)) {
     return {
       message:
-        'LuaLaTeX was not found. Install TeX Live 2026 (or newer), or set "Realtime TeX: Texlive Bin" to the folder that contains lualatex.',
+        `LuaLaTeX was not found. Install TeX Live (${MIN_TEXLIVE} or newer), or set "Realtime TeX: Texlive Bin" to the folder that contains lualatex.`,
       actions: [{ label: 'Set TeX Live Folder', command: 'workbench.action.openSettings', args: ['realtimeTex.texliveBin'], primary: true }],
     };
   }

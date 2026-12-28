@@ -45,7 +45,7 @@ If the setup list opens (**Realtime TeX: Check Setup**), select only the rows un
 | | |
 |---|---|
 | **System** | macOS, Windows (x64), Linux (x64, arm64). On Windows, installing TeX Live from the extension also needs [Git for Windows](https://git-scm.com/download/win). |
-| **LuaLaTeX** | **TeX Live 2026 or newer.** Linux distributions often ship an older one; the extension can install a minimal TeX Live 2026 of its own (about 1 GB, no admin rights; on Ubuntu run `sudo apt install curl` first). It holds common packages only (LuaTeX-ja, but not jlreq); for more, install the full TeX Live. |
+| **LuaLaTeX** | **TeX Live 2023 or newer**, such as the one of Ubuntu 24.04. If yours is older, the extension can install a minimal TeX Live 2026 of its own (about 1 GB, no admin rights; on Ubuntu run `sudo apt install curl` first). It holds common packages only (LuaTeX-ja, but not jlreq); for more, install the full TeX Live. |
 | **Engine** | rtex, downloaded by **Install rtex** from its author's releases and checked against their SHA-256. |
 
 pLaTeX and upLaTeX documents are not supported. On Windows, Biber opens only file and folder names made of the

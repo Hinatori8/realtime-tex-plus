@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { assetName, assetUrl, isNewer, latestWithAsset, lookDue, parseVersion, releaseTarget, sha256For } from '../src/release';
+import { assetName, assetUrl, isNewer, latestWithAsset, lookDue, parseVersion, releaseTarget, sha256For, tooOld } from '../src/release';
 
 test('each supported machine maps to its release archive', () => {
   assert.equal(assetName(releaseTarget('linux', 'x64')!), 'rtex-x86_64-unknown-linux-gnu.tar.gz');
@@ -64,4 +64,10 @@ test('a new version is looked for once a day', () => {
   assert.equal(lookDue(5 * day, 4.5 * day), false);
   assert.equal(lookDue(5 * day, 4 * day), true);
   assert.equal(lookDue(5 * day, 9 * day), true, 'the clock was wrong');
+});
+
+test('TeX Live from 2023 on is new enough', () => {
+  const says = (tl: string) => `This is LuaHBTeX, Version 1.18.0 (${tl})\nDevelopment id: 7611\n`;
+  assert.equal(tooOld(says('TeX Live 2022/Debian')), 2022);
+  for (const tl of ['TeX Live 2023/Debian', 'TeX Live 2024', 'TeX Live 2025/dev/Debian', 'TeX Live 2026', 'MiKTeX 25.4']) assert.equal(tooOld(says(tl)), undefined, tl);
 });

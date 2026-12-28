@@ -3,6 +3,12 @@
 This is the changelog of Realtime TeX Plus, an unofficial fork. Versions 0.0.x are those of the
 original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin).
 
+## 0.3.2
+
+- **TeX Live 2023・2024・2025 でも使えます。** これまでは2026以降が必要と案内していましたが、2023から2025でも、2026と同じ結果になることを確かめました。Ubuntu 24.04 の `apt` の TeX Live も使えます。
+
+English: TeX Live 2023, 2024 and 2025 work too, such as the one of Ubuntu 24.04; they gave the same results as 2026.
+
 ## 0.3.1
 
 - **新しい版に、次に起動したときに気づけます。** これまでは1日1回の確認でしたが、起動のたびに確認します。同じ版の通知は1日1回までです。オフラインで起動したときは、つながってから確認します。

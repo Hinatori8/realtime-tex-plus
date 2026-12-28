@@ -7,7 +7,7 @@ import * as vscode from 'vscode';
 import { activeManaged, cfg, exe, installedRelease, managedBinary, managedCheckout, platformSupported, processEnv, resolveServer, setActiveManaged, texliveInstallerDir } from './config';
 import { tr } from './i18n';
 import { fetchRepoFile, installRelease, latestReleaseTag } from './prebuilt';
-import { isNewer } from './release';
+import { isNewer, MIN_TEXLIVE, tooOld } from './release';
 import { watch, type Newer } from './updateLook';
 
 const REPO_URL = 'https://github.com/HenryXiaoYang/realtime-tex';
@@ -100,12 +100,12 @@ export async function runChecks(ctx: vscode.ExtensionContext): Promise<Check[]> 
     });
   } else {
     const first = lua.stdout.split('\n')[0].trim();
-    const year = Number(/TeX Live (\d{4})/.exec(lua.stdout)?.[1] ?? 0);
+    const old = tooOld(lua.stdout);
     checks.push({
       title: tr('LuaLaTeX (TeX Live)'),
-      state: year && year < 2026 ? 'fail' : 'pass',
-      detail: year && year < 2026 ? tr('TeX Live {0} is too old for live typing, which needs 2026 or newer. Select this row to set it up.', year) : first,
-      fix: year && year < 2026 ? { label: tr('Set up'), run: () => fixTexLive(ctx) } : undefined,
+      state: old ? 'fail' : 'pass',
+      detail: old ? tr('TeX Live {0} is too old for live typing, which needs {1} or newer. Select this row to set it up.', old, MIN_TEXLIVE) : first,
+      fix: old ? { label: tr('Set up'), run: () => fixTexLive(ctx) } : undefined,
     });
   }
 
@@ -176,11 +176,11 @@ export async function checkSetup(ctx: vscode.ExtensionContext): Promise<void> {
 async function fixTexLive(ctx: vscode.ExtensionContext): Promise<void> {
   const pick = await vscode.window.showQuickPick(
     [
-      { label: `$(folder-opened) ${tr('I have TeX Live 2026: choose its bin folder…')}`, id: 'choose' },
+      { label: `$(folder-opened) ${tr('I have TeX Live {0} or newer: choose its bin folder…', MIN_TEXLIVE)}`, id: 'choose' },
       { label: `$(cloud-download) ${tr('Install a small TeX Live 2026 for this extension')}`, description: tr('about 15 min, 1 GB, no admin rights'), id: 'install' },
       { label: `$(link-external) ${tr('Download the full TeX Live from tug.org')}`, id: 'web' },
     ],
-    { title: tr('LuaLaTeX of TeX Live 2026 is needed') },
+    { title: tr('LuaLaTeX of TeX Live {0} or newer is needed', MIN_TEXLIVE) },
   );
   if (pick?.id === 'choose') {
     const uri = await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, title: tr('Folder that contains lualatex (…/texlive/2026/bin/<platform>)') });
@@ -288,7 +288,7 @@ async function afterInstall(ctx: vscode.ExtensionContext, what: string, onDone: 
   if (cfg().get<string>('serverPath', '')) await cfg().update('serverPath', '', vscode.ConfigurationTarget.Global);
   const lua = await run('lualatex', ['--version'], processEnv(ctx, resolveServer(ctx)));
   if (!lua.ok) {
-    const pick = await vscode.window.showWarningMessage(tr('{0} is installed. LuaLaTeX of TeX Live 2026 is needed too, and was not found.', what), tr('Set up'));
+    const pick = await vscode.window.showWarningMessage(tr('{0} is installed. LuaLaTeX of TeX Live {1} or newer is needed too, and was not found.', what, MIN_TEXLIVE), tr('Set up'));
     if (pick) await fixTexLive(ctx);
     return;
   }

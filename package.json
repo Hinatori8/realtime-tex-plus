@@ -2,7 +2,7 @@
   "name": "realtime-tex-plus",
   "displayName": "Realtime TeX Plus",
   "description": "Live LaTeX preview as you type, a check before you hand the PDF in, and matrices as tables. An unofficial fork of Realtime TeX. / 打つそばから組版されるLaTeXプレビュー、提出前チェック、行列の表編集",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publisher": "hinatori8",
   "license": "MIT",
   "repository": {
@@ -313,7 +313,7 @@
         "realtimeTex.texliveBin": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Folder that contains `lualatex` (TeX Live 2026 or newer). Leave empty to use your `PATH`. Examples: `/usr/local/texlive/2026/bin/x86_64-linux`, `C:\\texlive\\2026\\bin\\windows`.",
+          "markdownDescription": "Folder that contains `lualatex` (TeX Live 2023 or newer). Leave empty to use your `PATH`. Examples: `/usr/local/texlive/2026/bin/x86_64-linux`, `C:\\texlive\\2026\\bin\\windows`.",
           "scope": "machine-overridable"
         },
         "realtimeTex.texDir": {

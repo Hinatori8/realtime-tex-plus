@@ -3,6 +3,8 @@ name: E2E
 # The integration suite (test/e2e) in a real VS Code with the real engine, on every platform the
 # extension supports, with a cached minimal TeX Live from realtime-tex's install script.
 #   hand-in  the engine users get (the latest release) makes, checks and keeps the PDF
+#   hand-in on ubuntu-24.04: the same with the oldest TeX Live that is supported (MIN_TEXLIVE in
+#            src/release.ts), the one of Ubuntu's own packages
 #   full     the original project's suite too, on an engine built from a known commit
 on:
   push:
@@ -24,7 +26,10 @@ jobs:
             tlarch: universal-darwin
           - os: windows-latest
             tlarch: windows
-    name: ${{ matrix.suite }} (${{ matrix.os }})
+          - os: ubuntu-24.04
+            suite: hand-in
+            texlive: '2023'
+    name: ${{ matrix.suite }} (${{ matrix.os }}${{ matrix.texlive && format(', TeX Live {0}', matrix.texlive) || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:
@@ -53,15 +58,26 @@ jobs:
         working-directory: rtex
         run: cargo build --release -p rtex-cli
 
+      - name: Install Ubuntu's TeX Live
+        if: matrix.texlive
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends texlive-luatex texlive-lang-japanese texlive-latex-extra texlive-fonts-recommended biber
+          lualatex --version | grep "TeX Live ${{ matrix.texlive }}"
+          echo "RTEX_E2E_TEXLIVE_BIN=/usr/bin" >> "$GITHUB_ENV"
+          echo "RTEX_E2E_SERVER=$PWD/rtex/target/release/rtex" >> "$GITHUB_ENV"
+          echo "RTEX_E2E_OUT=$RUNNER_TEMP/shots" >> "$GITHUB_ENV"
+
       - name: Cache TeX Live
         id: tl
+        if: "!matrix.texlive"
         uses: actions/cache@v4
         with:
           path: rtex/build/texlive
           key: texlive-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rtex/scripts/install-texlive.sh', 'rtex/scripts/texlive.profile') }}
 
       - name: Install TeX Live
-        if: steps.tl.outputs.cache-hit != 'true'
+        if: "!matrix.texlive && steps.tl.outputs.cache-hit != 'true'"
         run: |
           # as "Install TeX Live" does (UNZIP in src/setup.ts)
           if [ "$RUNNER_OS" = Windows ]; then
@@ -70,6 +86,7 @@ jobs:
           rtex/scripts/install-texlive.sh
 
       - name: Write env
+        if: "!matrix.texlive"
         # texlive.env is a shell file; GITHUB_ENV wants bare NAME=value lines
         run: |
           rtex/scripts/install-texlive.sh > /dev/null
@@ -100,6 +117,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-shots-${{ matrix.suite }}-${{ runner.os }}
+          name: e2e-shots-${{ matrix.suite }}-${{ matrix.os }}
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
