@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { biberDir } from './biber';
 import { setLang } from './i18n';
 
 export const SECTION = 'realtimeTex';
@@ -157,6 +158,15 @@ export function processEnv(ctx: vscode.ExtensionContext, server?: ServerLocation
   }
   // last, so it also wins over the managed TeX Live's TEXMFHOME
   if (mainFile) Object.assign(env, userEnv(cfg(vscode.Uri.file(mainFile)).get<Record<string, string>>('env', {}), mainFile));
+  const biber = mainFile && biberDir(ctx.globalStorageUri.fsPath, mainFile);
+  if (biber) {
+    // rtex puts RTEX_TEXLIVE_BIN before everything else; without it, it takes lualatex and
+    // Biber from the PATH, where that folder comes next
+    const key = pathKey(env);
+    const own = env.RTEX_TEXLIVE_BIN;
+    delete env.RTEX_TEXLIVE_BIN;
+    env[key] = [biber, ...(own ? [own] : []), env[key] ?? ''].join(path.delimiter);
+  }
   return env;
 }
 

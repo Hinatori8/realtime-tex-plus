@@ -6,8 +6,9 @@ original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin
 ## 0.3.2
 
 - **TeX Live 2023・2024・2025 でも使えます。** これまでは2026以降が必要と案内していましたが、2023から2025でも、2026と同じ結果になることを確かめました。Ubuntu 24.04 の `apt` の TeX Live も使えます。
+- **日本語の名前の文書で、biblatex の参考文献が出ない問題を避けます（macOS・Linux）。** TeX Live 2023・2024 の Biber は、日本語のファイル名だと失敗します。そのときは、英数字の名前で自動的にやり直します。
 
-English: TeX Live 2023, 2024 and 2025 work too, such as the one of Ubuntu 24.04; they gave the same results as 2026.
+English: TeX Live 2023, 2024 and 2025 work too, such as the one of Ubuntu 24.04; they gave the same results as 2026. On macOS and Linux, a document whose name is not ASCII gets its biblatex bibliography with their Biber, too.
 
 ## 0.3.1
 

@@ -11,6 +11,9 @@ test('names Biber cannot open', () => {
   assert.equal(namesFail('win32', ['C:\\Users\\a\\課題', 'main'], '[0] Config.pm:1> INFO - This is Biber'), false, 'it ran');
   assert.equal(namesFail('win32', ['C:\\Users\\a b', 'main'], ''), false);
   assert.equal(namesFail('darwin', ['/課題', 'main'], ''), false);
+  const lost = "[59] Utils.pm:399> ERROR - Cannot find 'è.bcf'!";
+  assert.equal(namesFail('win32', ['C:\\a', '課題'], lost), true);
+  assert.equal(namesFail('linux', ['/a', 'main'], lost), false);
 });
 
 test('exit codes become results', async () => {

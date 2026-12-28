@@ -59,7 +59,7 @@
 - **Windows**: 拡張から TeX Live を入れる場合は [Git for Windows](https://git-scm.com/download/win) も必要です。TeX Live 2023 以降が既にあれば不要です。
 - **最小構成に入っているもの**: LuaTeX-ja（`ltjsarticle` など）と主なパッケージです。`jlreq` などは入っていないので、必要なら [TeX Live の完全版](https://www.tug.org/texlive/) を入れてください。
 - **Windows のユーザー名が日本語の場合**: TeX Live は公式のインストーラで `C:\texlive` など英数字だけの場所に入れるほうが確実です。
-- **Windows で Biber を使う場合**: Windows のシステム言語が日本語でないと、Biber は日本語の名前のフォルダやファイルを開けません。英数字の名前にしてください。
+- **Windows で Biber を使う場合**: Windows のシステム言語が日本語でない場合や、TeX Live 2023・2024 の場合は、Biber が日本語の名前のフォルダやファイルを開けないことがあります。英数字の名前にしてください。
 - エンジンと TeX Live を入れたあとは、オフラインで使えます。
 
 ## 更新

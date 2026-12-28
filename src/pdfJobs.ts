@@ -1,6 +1,7 @@
 // When the PDF file of a previewed document is built: every few minutes while it is edited, and
 // always when its preview ends. No vscode imports; pdfJob.ts does the building.
 import { type ChildProcess, spawn } from 'child_process';
+import { nonAscii } from './biber';
 
 export const EXIT = { ok: 0, failed: 1, problems: 2, bibliography: 3 } as const;
 export type Result = keyof typeof EXIT;
@@ -88,9 +89,10 @@ export const KEPT = 'kept';
 export const NAMES = 'names';
 
 /** Biber on Windows opens only names made of the characters of the system's code page: Japanese
- * ones with Japanese as the system language, not with English. It then ends before its log. */
+ * ones with Japanese as the system language, not with English. It then ends before its log.
+ * Some versions do not find their control file under such a name on any system (biber.ts). */
 export function namesFail(platform: string, paths: readonly string[], blg: string): boolean {
-  return platform === 'win32' && !blg && paths.some((p) => /[^\x00-\x7f]/.test(p));
+  return paths.some(nonAscii) && ((platform === 'win32' && !blg) || /ERROR - Cannot find '[^\n]*\.bcf'/.test(blg));
 }
 
 /** With errors in the text, wait longer: it is probably half typed. Errors that stay do not keep
