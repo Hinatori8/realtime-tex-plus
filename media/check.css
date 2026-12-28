@@ -79,7 +79,7 @@ button.place {
   display: flex;
   gap: 12px;
   width: 100%;
-  margin-top: 6px;
+  min-width: 0;
   padding: 4px 10px;
   text-align: left;
   background: transparent;
@@ -87,6 +87,11 @@ button.place {
   border-color: var(--vscode-widget-border, rgba(128, 128, 128, 0.35));
 }
 button.place:hover { background: var(--vscode-list-hoverBackground); }
+.row { display: flex; gap: 6px; margin-top: 6px; }
+button.side { flex: none; min-width: 34px; padding: 4px 9px; background: transparent; color: var(--vscode-foreground); border-color: var(--vscode-widget-border, rgba(128, 128, 128, 0.35)); }
+button.side:hover { background: var(--vscode-list-hoverBackground); }
+.findings .excluded { --tone: rgba(128, 128, 128, 0.5); }
+summary { cursor: pointer; }
 .where { flex: none; color: var(--vscode-textLink-foreground); }
 .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--vscode-editor-font-family, monospace); }
 h2 { margin: 22px 0 8px; font-size: 1em; }
@@ -106,4 +111,5 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .old { display: none; margin-bottom: 12px; padding: 8px 14px; border-radius: 6px; font-weight: 600; color: var(--vscode-statusBarItem-warningForeground, #fff); background: var(--vscode-statusBarItem-warningBackground, #7a6400); }
 .outdated .old { display: block; }
 .outdated .head, .outdated .findings, .outdated .checked, .outdated dl { opacity: 0.45; }
+.outdated .side { visibility: hidden; }
 .outdated .actions button:not([data-cmd="again"]) { display: none; }

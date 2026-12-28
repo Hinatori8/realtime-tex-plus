@@ -5,7 +5,7 @@ import { existsSync, promises as fs, readFileSync } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { check, type Finding, LEFTOVERS, type Verdict, verdict } from './check';
+import { check, type Finding, LEFTOVERS, type Place, type Verdict, verdict } from './check';
 import { cfg, exportPathFor } from './config';
 import { getLang, tr } from './i18n';
 import type { PdfKeeper } from './pdfKeeper';
@@ -13,10 +13,19 @@ import type { PdfState } from './pdfState';
 import { parseLog } from './texLog';
 
 const COPIES = 'realtimeTex.copies';
+/** By main file, the ids (check.ts) of the lines the user excluded. */
+const EXCLUDED = 'realtimeTex.excluded';
 
 interface Copy {
   main: string;
   path: string;
+}
+
+interface Message {
+  cmd: string;
+  file?: string;
+  line?: number;
+  id?: string;
 }
 
 export class CheckPanel implements vscode.Disposable {
@@ -60,7 +69,7 @@ export class CheckPanel implements vscode.Disposable {
         this.panel = undefined;
         this.turn++;
       });
-      this.panel.webview.onDidReceiveMessage((m: { cmd: string; file?: string; line?: number }) => void this.onMessage(m));
+      this.panel.webview.onDidReceiveMessage((m: Message) => void this.onMessage(m));
     } else this.panel.reveal(undefined, true);
     await this.run();
   }
@@ -75,20 +84,21 @@ export class CheckPanel implements vscode.Disposable {
     this.panel?.dispose();
   }
 
-  private async run(): Promise<void> {
+  /** `update`: make the PDF first when it is not current. */
+  private async run(update = true): Promise<void> {
     this.outdated = false;
     this.busy = true;
     try {
-      await this.look(this.main!, ++this.turn);
+      await this.look(this.main!, ++this.turn, update);
     } finally {
       this.busy = false;
     }
   }
 
-  private async look(main: string, turn: number): Promise<void> {
+  private async look(main: string, turn: number, update: boolean): Promise<void> {
     let { state, last } = await this.pdfs.state(main);
     // what the check says comes from the log of our own build, so there must be one
-    const build = state === 'stale' || state === 'missing' || state === 'other' || state === 'failed' || !(await this.pdfs.texLog(main));
+    const build = update && (state === 'stale' || state === 'missing' || state === 'other' || state === 'failed' || !(await this.pdfs.texLog(main)));
     if (build) this.show(`<div class="head busy"><span class="spin"></span><h1>${esc(tr('Updating the PDF and checking it…'))}</h1></div>`);
     if (build) {
       // once more when a build of another tool, under way since before, wrote over ours
@@ -102,7 +112,7 @@ export class CheckPanel implements vscode.Disposable {
     this.state = state;
     const report = parseLog(log);
     const extra = cfg(vscode.Uri.file(main)).get<string[]>('check.words', []);
-    const findings = check({ state, log: report, sources, words: [...LEFTOVERS, ...extra], reason: last?.reason });
+    const findings = check({ state, log: report, sources, words: [...LEFTOVERS, ...extra], reason: last?.reason, excluded: this.excluded(main) });
     const out = exportPathFor(main);
     const st = await fs.stat(out).catch(() => undefined);
     const facts: [string, string][] = [[tr('File'), path.basename(out)]];
@@ -114,7 +124,7 @@ export class CheckPanel implements vscode.Disposable {
     this.show(body(verdict(findings), findings, facts, await this.copies(main, out), path.dirname(main)));
   }
 
-  private async onMessage(m: { cmd: string; file?: string; line?: number }): Promise<void> {
+  private async onMessage(m: Message): Promise<void> {
     const out = this.main && exportPathFor(this.main);
     if (!out) return;
     switch (m.cmd) {
@@ -130,6 +140,13 @@ export class CheckPanel implements vscode.Disposable {
       case 'refresh':
         if (m.file && !(await this.copyTo(out, m.file))) return;
         return this.run();
+      case 'exclude':
+      case 'restore':
+        if (!m.id) return;
+        await this.exclude(m.id, m.cmd === 'exclude');
+        // a check of the new text is on its way and will take it into account
+        if (!this.outdated && !this.busy) await this.run(false);
+        return;
       case 'goto': {
         if (!m.file || !m.line) return;
         const pos = new vscode.Position(m.line - 1, 0);
@@ -166,6 +183,17 @@ export class CheckPanel implements vscode.Disposable {
     await this.ctx.globalState.update(COPIES, [{ main: this.main!, path: target.fsPath }, ...rest].slice(0, 50));
     await show(target);
     await this.run();
+  }
+
+  private excluded(main: string): string[] {
+    return this.ctx.globalState.get<Record<string, string[]>>(EXCLUDED, {})[main] ?? [];
+  }
+
+  private async exclude(id: string, on: boolean): Promise<void> {
+    const main = this.main!;
+    const { [main]: ids = [], ...rest } = this.ctx.globalState.get<Record<string, string[]>>(EXCLUDED, {});
+    const now = [...(on ? [id] : []), ...ids.filter((x) => x !== id)].slice(0, 1000);
+    await this.ctx.globalState.update(EXCLUDED, Object.fromEntries([[main, now], ...Object.entries(rest)].slice(0, 100)));
   }
 
   private all(): Copy[] {
@@ -205,8 +233,13 @@ const vs = acquireVsCodeApi();
 window.addEventListener('message', (e) => { if (e.data === 'outdated') document.body.classList.add('outdated'); });
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-cmd]');
-  if (b) vs.postMessage({ cmd: b.dataset.cmd, file: b.dataset.file, line: Number(b.dataset.line) || undefined });
+  if (!b) return;
+  if (b.dataset.id) vs.setState({ y: scrollY });
+  vs.postMessage({ cmd: b.dataset.cmd, file: b.dataset.file, line: Number(b.dataset.line) || undefined, id: b.dataset.id });
 });
+// excluding a line draws the page again: stay where the list was
+if (vs.getState()?.y) scrollTo(0, vs.getState().y);
+vs.setState({});
 </script>
 </body>
 </html>`;
@@ -238,9 +271,11 @@ function body(v: Verdict, findings: readonly Finding[], facts: [string, string][
     stop: [tr('Do not hand it in yet'), tr('Fix these first, then check again.'), '✕'],
   }[v];
   const button = (cmd: string, label: string, cls = '', file = '') => `<button class="${cls}" data-cmd="${cmd}"${file ? ` data-file="${esc(file)}"` : ''}>${esc(label)}</button>`;
-  const item = (f: Finding) => `<li class="${f.level}"><div class="title">${esc(f.title)}</div>${f.detail ? `<div class="detail">${esc(f.detail)}</div>` : ''}${f.places
-    .map((p) => `<button class="place" data-cmd="goto" data-file="${esc(p.file)}" data-line="${p.line}"><span class="where">${esc(path.relative(root, p.file))} ${esc(tr('line {0}', p.line))}</span><span class="text">${esc(p.text)}</span></button>`)
-    .join('')}</li>`;
+  const side = (p: Place, back?: boolean) => (p.id ? `<button class="side" data-cmd="${back ? 'restore' : 'exclude'}" data-id="${esc(p.id)}" title="${esc(tr(back ? 'Check this line again' : 'Exclude this line from the check'))}" aria-label="${esc(tr(back ? 'Check this line again' : 'Exclude this line from the check'))}">${back ? esc(tr('Put back')) : '×'}</button>` : '');
+  const places = (f: Finding) => f.places
+    .map((p) => `<div class="row"><button class="place" data-cmd="goto" data-file="${esc(p.file)}" data-line="${p.line}"><span class="where">${esc(path.relative(root, p.file))} ${esc(tr('line {0}', p.line))}</span><span class="text">${esc(p.text)}</span></button>${side(p, f.excluded)}</div>`)
+    .join('');
+  const item = (f: Finding) => (f.excluded ? `<li class="excluded"><details><summary>${esc(f.title)}</summary>${places(f)}</details></li>` : `<li class="${f.level}"><div class="title">${esc(f.title)}</div>${f.detail ? `<div class="detail">${esc(f.detail)}</div>` : ''}${places(f)}</li>`);
   const has = (re: RegExp) => findings.some((f) => re.test(f.title));
   const ok = (
     [
@@ -249,7 +284,8 @@ function body(v: Verdict, findings: readonly Finding[], facts: [string, string][
       ['references (??)', !has(re('{0} reference(s) print as ??'))],
       ['bibliography', !has(re('The bibliography is not up to date')) && !has(re('{0} citation(s) are not in the bibliography'))],
       ['missing characters', !has(re('Characters are missing in the PDF: {0}'))],
-      ['notes left behind', !has(re('{0} line(s) look like notes left behind'))],
+      ['notes left behind', !has(re('{0} line(s) look like notes left behind')) && !has(re('{0} note(s) are still open'))],
+      ['commented-out inputs', !has(re('{0} input(s) are commented out'))],
     ] as [string, boolean][]
   ).map(([t, good]) => `<li class="${good ? 'good' : 'bad'}"><b>${good ? '✓' : '!'}</b> ${esc(tr(t))}</li>`);
   // nothing was looked at, so claim nothing

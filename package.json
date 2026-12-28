@@ -2,7 +2,7 @@
   "name": "realtime-tex-plus",
   "displayName": "Realtime TeX Plus",
   "description": "Live LaTeX preview as you type, a check before you hand the PDF in, and matrices as tables. An unofficial fork of Realtime TeX. / 打つそばから組版されるLaTeXプレビュー、提出前チェック、行列の表編集",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "publisher": "hinatori8",
   "license": "MIT",
   "repository": {
@@ -67,6 +67,12 @@
         "title": "提出前チェック (Check Before Handing In)",
         "category": "Realtime TeX",
         "icon": "$(checklist)"
+      },
+      {
+        "command": "realtimeTex.memo",
+        "title": "この行にメモを付ける・直す (Add or Change Note)",
+        "category": "Realtime TeX",
+        "icon": "$(note)"
       },
       {
         "command": "realtimeTex.editMatrix",
@@ -194,6 +200,12 @@
         "when": "editorLangId == latex || editorLangId == tex || resourceExtname == .tex"
       },
       {
+        "command": "realtimeTex.memo",
+        "key": "ctrl+alt+u",
+        "mac": "cmd+alt+u",
+        "when": "editorTextFocus && (editorLangId == latex || editorLangId == tex || resourceExtname == .tex)"
+      },
+      {
         "command": "realtimeTex.editMatrix",
         "key": "ctrl+alt+m",
         "mac": "cmd+alt+m",
@@ -229,6 +241,11 @@
           "command": "realtimeTex.syncToPreview",
           "when": "realtimeTex.running && (editorLangId == latex || editorLangId == tex || resourceExtname == .tex)",
           "group": "navigation@91"
+        },
+        {
+          "command": "realtimeTex.memo",
+          "when": "editorLangId == latex || editorLangId == tex || resourceExtname == .tex",
+          "group": "1_modification@8"
         },
         {
           "command": "realtimeTex.editMatrix",

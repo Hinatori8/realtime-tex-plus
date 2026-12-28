@@ -1,4 +1,6 @@
 // The checks before handing a document in. Pure module.
+import * as path from 'path';
+import { memoIn } from './memo';
 import { KEPT, LOCKED, NAMES } from './pdfJobs';
 import type { PdfState } from './pdfState';
 import type { Source } from './sources';
@@ -10,6 +12,8 @@ export interface Place {
   /** 1-based. */
   line: number;
   text: string;
+  /** For places the user may exclude from the check. */
+  id?: string;
 }
 
 /** stop: do not hand it in. warn: look at it. info: good to know. */
@@ -18,6 +22,8 @@ export interface Finding {
   title: string;
   detail?: string;
   places: Place[];
+  /** The places the user excluded. */
+  excluded?: boolean;
 }
 
 export const LEFTOVERS = ['TODO', 'FIXME', 'XXX', 'TBD', '要記入', '要確認', '要修正', '要追記', '未記入', 'あとで書く', '後で書く', '仮置き', 'ダミー', '???', '？？？', '○○○', 'Lorem ipsum', 'ドレミファ', 'テストテスト', 'あああ', 'asdf'];
@@ -32,7 +38,7 @@ export function failure(reason: string | undefined): string | undefined {
   return reason || undefined;
 }
 
-export function check(q: { state: PdfState; log: LogReport; sources: readonly Source[]; words?: readonly string[]; reason?: string }): Finding[] {
+export function check(q: { state: PdfState; log: LogReport; sources: readonly Source[]; words?: readonly string[]; reason?: string; excluded?: readonly string[] }): Finding[] {
   const { log, sources } = q;
   const out: Finding[] = [];
   const add = (level: Finding['level'], title: string, detail?: string, places: Place[] = []) => out.push({ level, title, detail, places });
@@ -60,17 +66,65 @@ export function check(q: { state: PdfState; log: LogReport; sources: readonly So
     add('warn', tr('{0} label(s) are defined twice', log.duplicateLabels.length), tr('References to them may show the wrong number.'), log.duplicateLabels.flatMap((k) => lines(sources, (s) => s.includes(`\\label{${k}}`), 4)));
   }
   const words = q.words ?? LEFTOVERS;
-  const left = lines(sources, (s) => hasWord(s, words), 20);
-  if (left.length) add('warn', tr('{0} line(s) look like notes left behind', left.length), tr('They are printed in the PDF.'), left);
+  const own = remarks(sources, words);
+  const skip = new Set(q.excluded);
+  const open = (kind: Remark) => own[kind].filter((p) => !skip.has(p.id!));
+  const list = (level: Finding['level'], places: Place[], title: string, detail: string) => {
+    if (places.length) add(level, tr(title, places.length), places.length > MAX_PLACES ? `${tr(detail)}\n${tr('The first {0} are shown.', MAX_PLACES)}` : tr(detail), places.slice(0, MAX_PLACES));
+  };
+  list('warn', open('memo'), '{0} note(s) are still open', 'Delete the note once it is done, or exclude it with ×.');
+  list('warn', open('left'), '{0} line(s) look like notes left behind', 'They are printed in the PDF.');
+  list('warn', open('input'), '{0} input(s) are commented out', 'The file, figure or bibliography of these lines is not read in. Exclude those you mean to leave out with ×.');
   const wide = log.overfull.filter((o) => o.pt >= OVERFULL_PT);
   if (wide.length) {
     const max = Math.max(...wide.map((o) => o.pt));
     add('warn', tr('{0} line(s) run into the margin', wide.length), tr('The widest by {0} mm.', (max * 0.3515).toFixed(1)));
   }
-  const notes = sources.flatMap((s) => s.text.split('\n').flatMap((l, i) => (hasWord(l, words) && !hasWord(s.shown.split('\n')[i] ?? '', words) ? [{ file: s.file, line: i + 1, text: l.trim() }] : [])));
-  if (notes.length) add('info', tr('{0} note(s) to yourself in comments', notes.length), tr('They are not printed.'), notes.slice(0, 20));
+  list('info', open('note'), '{0} note(s) to yourself in comments', 'They are not printed.');
+  const gone = Object.values(own).flatMap((all) => all.filter((p) => skip.has(p.id!)));
+  if (gone.length) out.push({ level: 'info', title: tr('{0} line(s) are excluded from the check', gone.length), places: gone, excluded: true });
   return out;
 }
+
+const MAX_PLACES = 50;
+/** memo: see memo.ts. left: printed. input: a commented-out \input and the like. note: TODO in a comment. */
+type Remark = 'memo' | 'left' | 'input' | 'note';
+
+/** Commands whose content is missing from the PDF once they are commented out. */
+const READS = /\\(?:input|include|subfile|subfileinclude|(?:sub)?(?:import|includefrom|inputfrom)|includegraphics|includepdf|lstinputlisting|inputminted|verbatiminput|VerbatimInput|bibliography|addbibresource|printbibliography)(?![A-Za-z])/;
+
+/** What the user wrote and may have forgotten. Each place has an id that stays when lines move. */
+function remarks(sources: readonly Source[], words: readonly string[]): Record<Remark, Place[]> {
+  const out: Record<Remark, Place[]> = { memo: [], left: [], input: [], note: [] };
+  const dir = sources.length ? path.dirname(sources[0].file) : '';
+  for (const s of sources) {
+    const same = new Map<string, Place[]>();
+    const put = (kind: Remark, line: number, text: string) => {
+      const p: Place = { file: s.file, line: line + 1, text: text.slice(0, 120) };
+      const k = JSON.stringify([kind, path.relative(dir, s.file).replace(/\\/g, '/'), text]);
+      same.set(k, [...(same.get(k) ?? []), p]);
+      out[kind].push(p);
+    };
+    const shown = s.shown.split('\n');
+    s.text.split('\n').forEach((raw, i) => {
+      const seen = shown[i] ?? '';
+      const printed = hasWord(seen, words);
+      if (printed) put('left', i, raw.trim());
+      if (raw === seen) return;
+      const memo = memoIn(raw, seen);
+      if (memo) put('memo', i, memo.text || raw.trim());
+      else if (READS.test(hidden(raw, seen))) put('input', i, raw.trim());
+      else if (!printed && hasWord(raw, words)) put('note', i, raw.trim());
+    });
+    // equal lines are told apart by their order and number: once one comes or goes, all are
+    // shown again, so that excluding one never hides another
+    for (const [k, places] of same) places.forEach((p, i) => (p.id = `${k}${i + 1}/${places.length}`));
+  }
+  return out;
+}
+
+/** What TeX skips of a line. */
+const hidden = (raw: string, seen: string): string => Array.from({ length: raw.length }, (_, i) => (raw[i] === seen[i] ? ' ' : raw[i])).join('');
 
 export type Verdict = 'stop' | 'look' | 'ready';
 export const verdict = (f: readonly Finding[]): Verdict => (f.some((x) => x.level === 'stop') ? 'stop' : f.some((x) => x.level === 'warn') ? 'look' : 'ready');

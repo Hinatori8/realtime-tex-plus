@@ -5,6 +5,7 @@ import { CheckPanel } from './checkPanel';
 import { applyLanguage, cfg, debugDir, isTexDocument, platformSupported, previewKey, processEnv, resolveServer } from './config';
 import { tr } from './i18n';
 import { matrixActions, MatrixView } from './matrixView';
+import { editMemo, MemoMarks } from './memoMarks';
 import { PreviewPanel, VIEW_TYPE } from './preview/panel';
 import { ResourceLoader } from './resources';
 import { findMainFile, isMainFile, PREVIEW_WRAPPER, previewWrapper } from './root';
@@ -83,13 +84,15 @@ export function activate(context: vscode.ExtensionContext): Api {
   const checks: CheckPanel | undefined = new CheckPanel(ctx, pdfs, () => (current()?.panel ?? spare)?.panel.viewColumn);
   const matrix = new MatrixView(ctx);
   whileLive = new WhileLive(ctx, (m) => log.appendLine(m), () => sessions().some((s) => s.running) || !!pdfs?.busy);
-  context.subscriptions.push(log, statusBar, whileLive, pdfs, checks, matrix, vscode.languages.registerCodeActionsProvider([{ language: 'latex' }, { language: 'tex' }, { pattern: '**/*.tex' }], matrixActions, { providedCodeActionKinds: [vscode.CodeActionKind.RefactorRewrite] }), { dispose: () => [...previews.values()].forEach(endSession) });
+  context.subscriptions.push(log, statusBar, whileLive, pdfs, checks, matrix, new MemoMarks(), vscode.languages.registerCodeActionsProvider([{ language: 'latex' }, { language: 'tex' }, { pattern: '**/*.tex' }], matrixActions, { providedCodeActionKinds: [vscode.CodeActionKind.RefactorRewrite] }), { dispose: () => [...previews.values()].forEach(endSession) });
 
   const reg = (id: string, fn: (...args: any[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
   reg('realtimeTex.openPreview', (uri?: vscode.Uri) => openPreview(uri, true));
   reg('realtimeTex.openPreviewHere', (uri?: vscode.Uri) => openPreview(uri, false));
   reg('realtimeTex.previewFile', (uri?: vscode.Uri) => openPreview(uri, true, true));
   reg('realtimeTex.check', (main?: unknown) => checks.open(typeof main === 'string' ? main : undefined));
+  // the editor's menu passes the file, the hover of a memo its line
+  reg('realtimeTex.memo', (line?: unknown) => editMemo(typeof line === 'number' ? line : undefined));
   reg('realtimeTex.editMatrix', () => matrix.open());
   // the same where VS Code can tell that the bottom panel is closed
   reg('realtimeTex.editMatrix.panelClosed', () => matrix.open({ shown: false }));

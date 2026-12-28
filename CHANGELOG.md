@@ -3,6 +3,15 @@
 This is the changelog of Realtime TeX Plus, an unofficial fork. Versions 0.0.x are those of the
 original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin).
 
+## 0.3.0
+
+- **行にメモを付けられます。** 行を選んで **Ctrl+Alt+U**（Macは Cmd+Alt+U）、または右クリックの「この行にメモを付ける・直す」。「ここに実験のあと値を書く」のようなメモが、その行の上に `% メモ: …` というコメントで入り、黄色で表示されます。PDFには印刷されません。
+- メモは、消すまで提出前チェックに出ます。同じ操作でメモを直せて、空にすると消えます。自分で `% メモ: …` と書いても同じです。
+- **コメントアウトされた読み込みも指摘します。** `% \input{…}` のほか、`\include`、`\includegraphics`、参考文献などのコマンドが対象です。
+- 提出前チェックのメモ、コメントアウト、消し忘れの行は、**×** で1行ずつ除外できます。除外した行は一番下にまとまり、「戻す」で元に戻せます。行の内容を書き換えると、また出ます。
+
+English: notes on lines (Ctrl+Alt+U, Cmd+Alt+U), kept as `% MEMO: …` comments and listed by Check Before Handing In until deleted; it also points out commented-out `\input`, `\includegraphics` and the like; × excludes a line from the check, and Put back undoes it.
+
 ## 0.2.2
 
 - 「PDF 古い」などの表示をやめ、ボタンの文字を常に **「提出前チェック」** にしました。プレビューが古いように見えてしまうためです。PDFファイルの状態は、印の色と、カーソルを合わせたときの説明で分かります。

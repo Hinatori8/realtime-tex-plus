@@ -62,7 +62,8 @@ characters of the system's language; use letters and digits if the bibliography 
 | **Links** | Click a link made by `hyperref` (`\href`, `\url`, `\ref`, a table of contents entry, …) to open it or jump within the document. Use the mouse back button to return after an internal jump (up to 50 positions). Links match the displayed layout; a link inside a paragraph you are editing reappears when the full compile catches up. |
 | **Jump to source** | Double-click (or Ctrl/Cmd+click) a word in the preview: the cursor lands on that character in the source. |
 | **Zoom** | Ctrl + mouse wheel, Ctrl + = / − / 0 |
-| **Check Before Handing In** | Makes `main.pdf` again and checks it (also **Ctrl+Alt+E**). Its mark is green when the file shows the text as it is now, and yellow when there is something to look at. |
+| **Check Before Handing In** | Makes `main.pdf` again and checks it (also **Ctrl+Alt+E**). Its mark is green when the file shows the text as it is now, and yellow when there is something to look at. It also lists notes on lines and commented-out `\input`, `\includegraphics` and the like; × excludes a line, **Put back** undoes that. |
+| **Notes on lines** | **Ctrl+Alt+U** (**Cmd+Alt+U**) writes a note about the selected line above it, as a `% MEMO: …` comment that is not printed. The check lists it until you delete it; the same keys change it, and emptying it deletes it. |
 | **Edit matrix** | **Ctrl+Alt+M** (**Cmd+Alt+M**) in or next to a matrix opens it as a table. |
 | **Errors** | LaTeX errors and warnings appear in the Problems panel and as squiggles. |
 
@@ -158,6 +159,7 @@ All commands are under **Realtime TeX:** in the command palette:
 - **Open Live Preview to the Side**
 - **Preview This File Only**
 - **Check Before Handing In** (also **Export PDF**)
+- **Add or Change Note**
 - **Edit Matrix as a Table**
 - **Recompile Whole Document**
 - **Show Cursor Position in Preview**
