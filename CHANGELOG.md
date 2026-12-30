@@ -3,6 +3,12 @@
 This is the changelog of Realtime TeX Plus, an unofficial fork. Versions 0.0.x are those of the
 original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin).
 
+## 0.3.3
+
+- **拡張の更新が終わらないとき、「更新しています…」の表示が残り続けないようにしました。** VSCodeへのインストールが2分で終わらなければ、表示を消して、再読み込みと手動での入れ方を案内します。今どの段階か（ダウンロード中、インストール中）も表示します。この版を入れた後の更新から効きます。
+
+English: when VS Code does not finish installing an update of the extension within 2 minutes, the notification ends and says what to do; it also shows the current step. This applies to updates made from this version on.
+
 ## 0.3.2
 
 - **TeX Live 2023・2024・2025 でも使えます。** これまでは2026以降が必要と案内していましたが、2023から2025でも、2026と同じ結果になることを確かめました。Ubuntu 24.04 の `apt` の TeX Live も使えます。
