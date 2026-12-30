@@ -49,7 +49,7 @@ async function buildTests() {
 }
 
 if (args.has('--e2e')) {
-  await esbuild.build({ ...common, logLevel: 'warning', entryPoints: ['test/e2e/runTest.ts', 'test/e2e/suite.ts'], outdir: 'out/e2e', platform: 'node', format: 'cjs', target: 'node18', external: ['vscode', '@vscode/test-electron'] });
+  await esbuild.build({ ...common, logLevel: 'warning', entryPoints: ['test/e2e/runTest.ts', 'test/e2e/suite.ts', 'test/e2e/runUpdate.ts', 'test/e2e/updateSuite.ts'], outdir: 'out/e2e', platform: 'node', format: 'cjs', target: 'node18', external: ['vscode', '@vscode/test-electron'] });
 } else if (args.has('--tests')) {
   await buildTests();
 } else if (watch) {

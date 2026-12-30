@@ -8,6 +8,7 @@ import { tr } from './i18n';
 import { download, getText, latestTagOf, sha256File } from './prebuilt';
 import { isNewer, sha256For } from './release';
 import { answered, mayTell, watch } from './updateLook';
+import { TooLong, within } from './within';
 
 const REPO = 'Hinatori8/realtime-tex-plus';
 const LAST = 'realtimeTex.self.lastCheck';
@@ -69,31 +70,55 @@ async function offer(ctx: vscode.ExtensionContext, tag: string, log: (message: s
 }
 
 async function update(ctx: vscode.ExtensionContext, tag: string, log: (message: string) => void): Promise<void> {
+  const open = tr('Open the Download Page');
+  const reload = tr('Reload Window');
+  let pick: string | undefined;
   try {
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Updating Realtime TeX Plus to {0}…', tag.replace(/^v/, '')) }, () => installVersion(ctx.globalStorageUri.fsPath, tag));
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: tr('Updating Realtime TeX Plus to {0}…', tag.replace(/^v/, '')) }, (progress) =>
+      installVersion(ctx.globalStorageUri.fsPath, tag, (message) => {
+        log(`[update] ${message}`);
+        progress.report({ message });
+      }),
+    );
+    log('[update] installed');
+    pick = await vscode.window.showInformationMessage(tr('The new version starts when the window is reloaded.'), reload);
   } catch (e) {
     log(`[update] failed: ${message(e)}`);
-    const open = tr('Open the Download Page');
-    if ((await vscode.window.showErrorMessage(tr('The update failed: {0}', message(e)), open)) === open) await vscode.env.openExternal(page(tag));
-    return;
+    pick =
+      e instanceof TooLong
+        ? await vscode.window.showWarningMessage(tr('VS Code has not finished installing the update. Reload the window. If you still have the old version then, install the .vsix file from the download page.'), reload, open)
+        : await vscode.window.showErrorMessage(tr('The update failed: {0}', message(e)), open);
   }
-  const reload = tr('Reload Window');
-  if ((await vscode.window.showInformationMessage(tr('The new version starts when the window is reloaded.'), reload)) === reload) await vscode.commands.executeCommand('workbench.action.reloadWindow');
+  if (pick === open) await vscode.env.openExternal(page(tag));
+  if (pick === reload) await vscode.commands.executeCommand('workbench.action.reloadWindow');
 }
 
-/** Download the .vsix of release `tag`, check it against its published SHA-256 and install it. */
-export async function installVersion(dir: string, tag: string): Promise<void> {
+/** VS Code installs a .vsix in seconds, but has no time limit of its own. */
+const INSTALL_MS = 2 * 60_000;
+
+/** Download the .vsix of release `tag`, check it against its published SHA-256 and install it.
+ * Throws TooLong when VS Code does not finish. */
+export async function installVersion(dir: string, tag: string, say: (message: string) => void = () => undefined): Promise<void> {
   const name = `realtime-tex-plus-${tag.replace(/^v/, '')}.vsix`;
   const url = `https://github.com/${REPO}/releases/download/${encodeURIComponent(tag)}/${name}`;
   await fs.mkdir(dir, { recursive: true });
+  // left by an installation that did not finish
+  for (const f of await fs.readdir(dir)) if (/^realtime-tex-plus-.*\.vsix$/.test(f)) await fs.rm(path.join(dir, f), { force: true }).catch(() => undefined);
   const file = path.join(dir, name);
+  let reading = false;
   try {
+    say(tr('Downloading…'));
     await download(url, file, () => undefined);
     const expected = sha256For(await getText(`${url}.sha256`), name);
     if (!expected || expected !== (await sha256File(file))) throw new Error(tr('The download does not match its published checksum.'));
-    await vscode.commands.executeCommand('workbench.extensions.installExtension', vscode.Uri.file(file));
+    say(tr('Installing…'));
+    await within(vscode.commands.executeCommand('workbench.extensions.installExtension', vscode.Uri.file(file)), INSTALL_MS);
+  } catch (e) {
+    reading = e instanceof TooLong;
+    throw e;
   } finally {
-    await fs.rm(file, { force: true }).catch(() => undefined);
+    // VS Code may still get to it
+    if (!reading) await fs.rm(file, { force: true }).catch(() => undefined);
   }
 }
 

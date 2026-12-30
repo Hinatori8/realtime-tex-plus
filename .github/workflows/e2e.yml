@@ -5,6 +5,7 @@ name: E2E
 #   hand-in  the engine users get (the latest release) makes, checks and keeps the PDF
 #   hand-in on ubuntu-24.04: the same with the oldest TeX Live that is supported (MIN_TEXLIVE in
 #            src/release.ts), the one of Ubuntu's own packages
+#   update   an installed copy updates itself to the latest release
 #   full     the original project's suite too, on an engine built from a known commit
 on:
   push:
@@ -13,6 +14,37 @@ on:
   workflow_dispatch:
 
 jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-22.04, macos-latest, windows-latest]
+    name: update (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # this code under an old version number, so that the latest release is newer
+      - run: npx vsce package 0.0.1 --no-dependencies --no-git-tag-version --no-update-package-json --out old.vsix
+      - run: node esbuild.mjs --e2e
+      - name: Update
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node out/e2e/runUpdate.js old.vsix; else node out/e2e/runUpdate.js old.vsix; fi
+      # the update that people with an earlier release make
+      - name: Update from the release 0.3.1
+        if: always()
+        run: |
+          curl -fsSLO https://github.com/Hinatori8/realtime-tex-plus/releases/download/v0.3.1/realtime-tex-plus-0.3.1.vsix
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node out/e2e/runUpdate.js realtime-tex-plus-0.3.1.vsix; else node out/e2e/runUpdate.js realtime-tex-plus-0.3.1.vsix; fi
+
   e2e:
     strategy:
       fail-fast: false
