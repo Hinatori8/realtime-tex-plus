@@ -93,6 +93,7 @@ button.side:hover { background: var(--vscode-list-hoverBackground); }
 .findings .excluded { --tone: rgba(128, 128, 128, 0.5); }
 summary { cursor: pointer; }
 .where { flex: none; color: var(--vscode-textLink-foreground); }
+.note { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--vscode-editor-font-family, monospace); }
 h2 { margin: 22px 0 8px; font-size: 1em; }
 .checked { display: flex; flex-wrap: wrap; gap: 4px 20px; }

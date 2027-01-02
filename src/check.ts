@@ -4,6 +4,7 @@ import { memoIn } from './memo';
 import { KEPT, LOCKED, NAMES } from './pdfJobs';
 import type { PdfState } from './pdfState';
 import type { Source } from './sources';
+import { cut, mm, overfullSpot, spotAt, words as boxWords } from './logPlaces';
 import type { LogReport } from './texLog';
 import { tr } from './i18n';
 
@@ -11,7 +12,11 @@ export interface Place {
   file: string;
   /** 1-based. */
   line: number;
+  /** The last line, when it is one of several. */
+  end?: number;
   text: string;
+  /** What is to know about this place. */
+  note?: string;
   /** For places the user may exclude from the check. */
   id?: string;
 }
@@ -45,6 +50,19 @@ export function check(q: { state: PdfState; log: LogReport; sources: readonly So
   const out: Finding[] = [];
   const add = (level: Finding['level'], title: string, detail?: string, places: Place[] = []) => out.push({ level, title, detail, places });
 
+  /** Where keys are used. With a command of the user's own around one, only LaTeX can tell. */
+  const missing = (keys: readonly string[], detail: string, re: RegExp): [string, Place[]] => {
+    const nowhere: string[] = [];
+    const places = keys.flatMap((k) => {
+      const found = find(sources, k, re);
+      const at = found.length ? found : same(log.spots.filter((s) => s.key === k).flatMap((s) => spotAt(sources, s.file, s.line) ?? [])).slice(0, 5);
+      // LaTeX does not always name it
+      if (!at.length && k !== '?') nowhere.push(k);
+      return at.map((p) => ({ ...p, note: k }));
+    });
+    return [nowhere.length ? `${detail}\n${tr('Not found in the source: {0}', nowhere.slice(0, 10).join(', '))}` : detail, places];
+  };
+
   if (q.state === 'failed') add('stop', tr('The PDF could not be made'), failure(q.reason) ?? tr('The PDF file is from before. Fix the errors in the Problems panel first.'));
   // without a log of the PDF on disk nothing below means anything
   else if (q.state === 'other' || (log.pages === undefined && q.state !== 'missing' && q.state !== 'stale')) add('stop', tr('The PDF could not be checked'), tr('Another tool wrote it in the meantime. Check again.'));
@@ -52,14 +70,14 @@ export function check(q: { state: PdfState; log: LogReport; sources: readonly So
   if (q.state === 'stale') add('stop', tr('The PDF is older than the text'), tr('It could not be brought up to date. Fix the errors in the Problems panel first.'));
   if (q.state === 'bibliography') add('stop', tr('The bibliography is not up to date'), q.reason === NAMES ? tr('Biber could not open the document, probably because of its name. Move it to a folder and a file name of letters and digits only.') : tr('Biber or BibTeX failed. Check the .bib file.'));
   if (log.errors.length) {
-    add('stop', tr('LaTeX reported {0} error(s)', log.errors.length), [...new Set(log.errors.map((e) => e.message))].slice(0, 5).join('\n'));
+    add('stop', tr('LaTeX reported {0} error(s)', log.errors.length), [...new Set(log.errors.map((e) => e.message))].slice(0, 5).join('\n'), same(log.errors.flatMap((e) => spotAt(sources, e.file, e.line) ?? [])).slice(0, 5));
   }
   if (q.state === 'problems' && !log.errors.length) add('stop', tr('Page or reference numbers have not settled'), tr('They changed with every compile, so some may be wrong. Check again; if it stays, look for a reference that moves its own page.'));
   if (log.undefinedRefs.length) {
-    add('warn', tr('{0} reference(s) print as ??', log.undefinedRefs.length), tr('No \\label with this name exists in the document.'), log.undefinedRefs.flatMap((k) => find(sources, k, REF)));
+    add('warn', tr('{0} reference(s) print as ??', log.undefinedRefs.length), ...missing(log.undefinedRefs, tr('No \\label with this name exists in the document.'), REF));
   }
   if (log.undefinedCites.length) {
-    add('warn', tr('{0} citation(s) are not in the bibliography', log.undefinedCites.length), tr('Check the key in the .bib file.'), log.undefinedCites.flatMap((k) => find(sources, k, CITE)));
+    add('warn', tr('{0} citation(s) are not in the bibliography', log.undefinedCites.length), ...missing(log.undefinedCites, tr('Check the key in the .bib file.'), CITE));
   }
   if (log.missingChars.length) {
     add('warn', tr('Characters are missing in the PDF: {0}', log.missingChars.slice(0, 12).join(' ')), tr('The font has no glyph for them, so they are left out.'), log.missingChars.slice(0, 5).flatMap((c) => lines(sources, (s) => s.includes(c), 3)));
@@ -82,7 +100,17 @@ export function check(q: { state: PdfState; log: LogReport; sources: readonly So
   const wide = log.overfull.filter((o) => o.pt >= OVERFULL_PT);
   if (wide.length) {
     const max = Math.max(...wide.map((o) => o.pt));
-    add('warn', tr('{0} line(s) run into the margin', wide.length), tr('The widest by {0} mm.', (max * 0.3515).toFixed(1)));
+    const places: Place[] = [];
+    const lost: string[] = [];
+    for (const o of wide) {
+      const at = overfullSpot(sources, o);
+      if (at) places.push({ ...at, note: mm(o.pt) });
+      else lost.push(cut(boxWords(o.text ?? '').join(' ')).slice(0, 60));
+    }
+    const detail = [tr('The widest by {0} mm.', (max * 0.3515).toFixed(1))];
+    if (lost.length) detail.push(tr('LaTeX does not say where {0} of them are.', lost.length), ...lost.filter(Boolean).slice(0, 5).map((t) => tr('Printed there: {0}', t)));
+    if (places.length > MAX_PLACES) detail.push(tr('The first {0} are shown.', MAX_PLACES));
+    add('warn', tr('{0} line(s) run into the margin', wide.length), detail.join('\n'), places.slice(0, MAX_PLACES));
   }
   list('info', open('note'), '{0} note(s) to yourself in comments', 'They are not printed.');
   const gone = Object.values(own).flatMap((all) => all.filter((p) => skip.has(p.id!)));
@@ -135,6 +163,9 @@ const hidden = (raw: string, seen: string): string => Array.from({ length: raw.l
 
 export type Verdict = 'stop' | 'look' | 'ready';
 export const verdict = (f: readonly Finding[]): Verdict => (f.some((x) => x.level === 'stop') ? 'stop' : f.some((x) => x.level === 'warn') ? 'look' : 'ready');
+
+/** Each place once. */
+const same = (places: Place[]): Place[] => places.filter((p, i) => places.findIndex((x) => x.file === p.file && x.line === p.line) === i);
 
 const REF = /\\(?:[a-zA-Z]*ref|cref|Cref|hyperref)\*?\s*(?:\[[^\]]*\])?\{([^}]*)\}/g;
 const CITE = /\\[a-zA-Z]*cite[a-zA-Z]*\*?\s*(?:\[[^\]]*\]){0,2}\{([^}]*)\}/g;

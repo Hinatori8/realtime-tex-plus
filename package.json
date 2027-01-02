@@ -2,7 +2,7 @@
   "name": "realtime-tex-plus",
   "displayName": "Realtime TeX Plus",
   "description": "Live LaTeX preview as you type, a check before you hand the PDF in, and matrices as tables. An unofficial fork of Realtime TeX. / 打つそばから組版されるLaTeXプレビュー、提出前チェック、行列の表編集",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "publisher": "hinatori8",
   "license": "MIT",
   "repository": {

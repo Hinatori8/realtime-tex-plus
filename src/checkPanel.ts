@@ -25,6 +25,7 @@ interface Message {
   cmd: string;
   file?: string;
   line?: number;
+  end?: number;
   id?: string;
 }
 
@@ -152,9 +153,18 @@ export class CheckPanel implements vscode.Disposable {
         const pos = new vscode.Position(m.line - 1, 0);
         const shown = vscode.window.visibleTextEditors.find((e) => isIn(e.document.fileName, path.dirname(this.main!)))?.viewColumn;
         const ed = await vscode.window.showTextDocument(vscode.Uri.file(m.file), { viewColumn: shown ?? vscode.ViewColumn.One, selection: new vscode.Range(pos, pos) });
-        ed.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
+        const range = new vscode.Range(pos, new vscode.Position((m.end ?? m.line) - 1, 0));
+        ed.revealRange(range, vscode.TextEditorRevealType.InCenter);
+        this.point(ed, range);
       }
     }
+  }
+
+  /** Light up the lines for a moment: a selection would be typed over. */
+  private point(ed: vscode.TextEditor, range: vscode.Range): void {
+    const light = vscode.window.createTextEditorDecorationType({ isWholeLine: true, backgroundColor: new vscode.ThemeColor('editor.findMatchHighlightBackground') });
+    ed.setDecorations(light, [range]);
+    setTimeout(() => light.dispose(), 2500);
   }
 
   /** Copy the PDF; says so when that is not possible, since the old copy stays then. */
@@ -235,7 +245,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-cmd]');
   if (!b) return;
   if (b.dataset.id) vs.setState({ y: scrollY });
-  vs.postMessage({ cmd: b.dataset.cmd, file: b.dataset.file, line: Number(b.dataset.line) || undefined, id: b.dataset.id });
+  vs.postMessage({ cmd: b.dataset.cmd, file: b.dataset.file, line: Number(b.dataset.line) || undefined, end: Number(b.dataset.end) || undefined, id: b.dataset.id });
 });
 // excluding a line draws the page again: stay where the list was
 if (vs.getState()?.y) scrollTo(0, vs.getState().y);
@@ -273,7 +283,7 @@ function body(v: Verdict, findings: readonly Finding[], facts: [string, string][
   const button = (cmd: string, label: string, cls = '', file = '') => `<button class="${cls}" data-cmd="${cmd}"${file ? ` data-file="${esc(file)}"` : ''}>${esc(label)}</button>`;
   const side = (p: Place, back?: boolean) => (p.id ? `<button class="side" data-cmd="${back ? 'restore' : 'exclude'}" data-id="${esc(p.id)}" title="${esc(tr(back ? 'Check this line again' : 'Exclude this line from the check'))}" aria-label="${esc(tr(back ? 'Check this line again' : 'Exclude this line from the check'))}">${back ? esc(tr('Put back')) : '×'}</button>` : '');
   const places = (f: Finding) => f.places
-    .map((p) => `<div class="row"><button class="place" data-cmd="goto" data-file="${esc(p.file)}" data-line="${p.line}"><span class="where">${esc(path.relative(root, p.file))} ${esc(tr('line {0}', p.line))}</span><span class="text">${esc(p.text)}</span></button>${side(p, f.excluded)}</div>`)
+    .map((p) => `<div class="row"><button class="place" data-cmd="goto" data-file="${esc(p.file)}" data-line="${p.line}"${p.end ? ` data-end="${p.end}"` : ''}><span class="where">${esc(path.relative(root, p.file))} ${esc(p.end ? tr('lines {0}–{1}', p.line, p.end) : tr('line {0}', p.line))}</span>${p.note ? `<span class="note" title="${esc(p.note)}">${esc(p.note)}</span>` : ''}<span class="text">${esc(p.text)}</span></button>${side(p, f.excluded)}</div>`)
     .join('');
   const item = (f: Finding) => (f.excluded ? `<li class="excluded"><details><summary>${esc(f.title)}</summary>${places(f)}</details></li>` : `<li class="${f.level}"><div class="title">${esc(f.title)}</div>${f.detail ? `<div class="detail">${esc(f.detail)}</div>` : ''}${places(f)}</li>`);
   const has = (re: RegExp) => findings.some((f) => re.test(f.title));

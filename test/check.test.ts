@@ -52,8 +52,8 @@ test('a log becomes a report', () => {
     ].join('\n'),
   );
   assert.deepEqual([r.undefinedRefs, r.undefinedCites, r.duplicateLabels, r.missingChars, r.pages], [['sec:x'], ['k'], ['a'], ['☃'], 12]);
-  assert.deepEqual(r.errors, [{ message: 'Undefined control sequence.', line: 12 }, { message: 'Missing $ inserted.', line: 5 }]);
-  assert.deepEqual(r.overfull, [{ pt: 23.4, line: 10 }]);
+  assert.deepEqual(r.errors, [{ message: 'Undefined control sequence.', line: 12 }, { message: 'Missing $ inserted.', line: 5, file: './2.tex' }]);
+  assert.deepEqual(r.overfull, [{ pt: 23.4, line: 10, end: 12 }]);
   assert.equal(flaws(r), 3);
 });
 

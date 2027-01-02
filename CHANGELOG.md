@@ -3,6 +3,15 @@
 This is the changelog of Realtime TeX Plus, an unofficial fork. Versions 0.0.x are those of the
 original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin).
 
+## 0.3.4
+
+- **提出前チェックが、余白へのはみ出しの場所を示すようになりました。** ファイル名、行番号、はみ出している長さ（mm）が1行ずつ並び、押すとその行に移ります。段落の途中なら、印刷された文字を手がかりに行まで絞ります。絞れないときは段落や数式の範囲を示します。目次や参考文献の中なら、それを出すコマンドの行を示します。
+- **「??」になる参照と、参考文献にない引用の場所が、出ないことがある問題を直しました。** `\thmref{…}` のように自分で作ったコマンドや、`\hyperref[…]` の中で使っていても、場所と名前が出ます。
+- LaTeXのエラーも、場所を示します。
+- 場所を押して移ると、その行がしばらく光ります。
+
+English: Check Before Handing In shows where lines run into the margin, each with its file, line and width; it also finds undefined references and citations used through commands of your own, and the places of LaTeX errors. The lines light up for a moment when you go to them.
+
 ## 0.3.3
 
 - **拡張の更新が終わらないとき、「更新しています…」の表示が残り続けないようにしました。** VSCodeへのインストールが2分で終わらなければ、表示を消して、再読み込みと手動での入れ方を案内します。今どの段階か（ダウンロード中、インストール中）も表示します。この版を入れた後の更新から効きます。
