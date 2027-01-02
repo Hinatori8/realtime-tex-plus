@@ -27,6 +27,8 @@ export const JA: Record<string, string> = {
   Stopped: '停止中',
   'Engine stopped': 'エンジン停止',
   'Typesetting…': '組版中…',
+  'Writing…': '入力中',
+  'The part you are writing is not finished yet, so the preview shows it as it was before. If an error is left, it is shown once the cursor leaves the paragraph or you pause.': '書いている途中なので、この部分は1つ前の表示のままです。エラーが残っていれば、段落からカーソルが離れるか、手が止まったときに出します。',
   'Compile failed': 'コンパイル失敗',
   '{0} error(s)': 'エラー {0}件',
   'Updating layout…': '全体を更新中…',

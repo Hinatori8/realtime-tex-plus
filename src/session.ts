@@ -8,7 +8,7 @@ import { MIN_TEXLIVE } from './release';
 import { PreviewModel } from '../webview/model';
 import { buildDirFor, debugDir, engineArgs, errorDelayMs, exportPathFor, processEnv, resolveServer, ServerLocation } from './config';
 import { ShadowText } from './edits';
-import { ErrorDelay } from './errorDelay';
+import { ErrorHold, paragraphAt } from './errorDelay';
 import { getLang, tr } from './i18n';
 import { errorLine, errorRange, explainJa, shownContext } from './texHelp';
 import { LiveGutter } from './gutter';
@@ -97,11 +97,16 @@ export class Session implements vscode.Disposable {
   private generation = -1;
   private bgDiagnosticsThisPass = false;
   private diags = new Map<string, RtexDiagnostic[]>();
-  /** Errors of live compiles, shown once typing pauses. */
-  private readonly liveErrors = new ErrorDelay<LiveError>(
-    (items) => void this.showLive(items),
-    () => errorDelayMs(vscode.Uri.file(this.sourceFile)),
-  );
+  /** New errors wait while the user is writing where they may come from. */
+  private readonly errors = new ErrorHold<RtexDiagnostic>({
+    show: (found, items) => this.setDiagnostics(found, items),
+    changed: () => this.onHeld(),
+    delayMs: () => errorDelayMs(vscode.Uri.file(this.sourceFile)),
+    busy: () => this.statusValue.pending,
+    above: (d) => this.isAbove(d),
+  });
+  /** Where the last edit was; the line is the one it ended in. */
+  private writing: { doc: vscode.TextDocument; line: number } | undefined;
   private exports = new Map<number, (ev: PdfExportedEvent) => void>();
   private pendingTimer: ReturnType<typeof setTimeout> | undefined;
   private startedAt = 0;
@@ -310,7 +315,7 @@ export class Session implements vscode.Disposable {
     this.disposeWatchers();
     this.removeWrapper();
     this.gutter.dispose();
-    this.liveErrors.cancel();
+    this.errors.clear();
     this.liveShown++;
     this.diagnostics.clear();
     clearTimeout(this.pendingTimer);
@@ -374,6 +379,9 @@ export class Session implements vscode.Disposable {
     const proc = this.proc;
     const rel = this.relPath(e.document);
     if (!proc || !rel || e.contentChanges.length === 0) return;
+    const [change] = e.contentChanges;
+    this.writing = { doc: e.document, line: change.range.start.line + change.text.split('\n').length - 1 };
+    this.errors.edited();
     this.spansCache.delete(rel);
     this.gutter.refresh();
     const shadow = this.shadows.get(rel);
@@ -435,8 +443,8 @@ export class Session implements vscode.Disposable {
     // the text matched what rtex already had (e.g. a file opened by a jump): it schedules no pass
     if (res.reasons.length === 1 && res.reasons[0] === 'unchanged') return;
     // errors are found by full compiles, which fast edits do not start: while the Problems
-    // panel lists some, recompile shortly after typing stops so fixed ones disappear
-    if ((this.diags.get('background') ?? []).some((d) => d.severity === 'error')) {
+    // panel lists some (or some are held back), recompile shortly after typing stops so fixed ones disappear
+    if (this.errors.full) {
       clearTimeout(this.errorRecheck);
       this.errorRecheck = setTimeout(() => this.recompile(), 1000);
     }
@@ -573,7 +581,7 @@ export class Session implements vscode.Disposable {
           // blanking the paragraph. While typing, every intermediate state that does not
           // parse would otherwise flash the block away and back.
           this.statusValue.lastFastMs = ev.timing.total_us / 1000;
-          this.liveErrors.update(ev.diagnostics.map((d) => ({ ...d, unit: ev.par_id })));
+          void this.showLive(ev.diagnostics.map((d) => ({ ...d, unit: ev.par_id })));
           break;
         }
         this.statusValue.lastFastMs = ev.timing.total_us / 1000;
@@ -589,7 +597,7 @@ export class Session implements vscode.Disposable {
         this.outputEmitter.fire({ kind: 'paragraph', ev });
         this.gutter.state.observed([ev.par_id], true);
         this.gutter.refresh();
-        this.liveErrors.update(ev.diagnostics.map((d) => ({ ...d, unit: ev.par_id })));
+        void this.showLive(ev.diagnostics.map((d) => ({ ...d, unit: ev.par_id })));
         if (ev.pagination_stale || ev.reasons.length) {
           this.statusValue.lastBackgroundReason = ev.reasons.includes('inserts') ? tr('footnote text is placed with the page') : tr('the paragraph changed its number of lines');
           this.setPending(true);
@@ -601,7 +609,8 @@ export class Session implements vscode.Disposable {
           this.log.appendLine(`[${ev.source}] ${d.severity}${d.file ? ` ${d.file}${d.line ? `:${d.line}` : ''}` : ''}: ${d.message}`);
         }
         if (ev.source === 'background') this.bgDiagnosticsThisPass = true;
-        if (ev.source === 'live') this.liveErrors.update(ev.items);
+        if (ev.source === 'live') void this.showLive(ev.items);
+        else if (ev.source === 'background') this.errors.update('background', ev.items);
         else this.setDiagnostics(ev.source, ev.items);
         break;
       case 'BackgroundScheduled':
@@ -630,9 +639,9 @@ export class Session implements vscode.Disposable {
       this.onFailedPass(ev);
       return;
     }
-    if (!this.bgDiagnosticsThisPass) this.setDiagnostics('background', []);
+    if (!this.bgDiagnosticsThisPass) this.errors.update('background', []);
     this.bgDiagnosticsThisPass = false;
-    this.liveErrors.cancel();
+    this.errors.passed();
     void this.showLive([]);
     const keepFromRevision = ev.convergence.state === 'Stale' ? ev.convergence.pending_since : null;
     this.layoutVersion = ev.versions.layout_version;
@@ -663,11 +672,19 @@ export class Session implements vscode.Disposable {
    * names the cause in its convergence reasons; otherwise LaTeX stopped with an error.
    */
   private onFailedPass(ev: LayoutUpdateEvent): void {
-    if (!this.bgDiagnosticsThisPass) this.setDiagnostics('background', []);
+    if (!this.bgDiagnosticsThisPass) this.errors.update('background', []);
     this.bgDiagnosticsThisPass = false;
     this.statusValue.compile = ev.compile;
     this.statusValue.convergence = ev.convergence;
     this.setPending(false, false);
+    this.setPhase('live');
+    // without pages there is nothing else to show; while typing, the pages from before will do
+    if (this.model.hasLayout) this.errors.failed(() => this.tellFailed(ev));
+    else this.tellFailed(ev);
+    this.emitStatus();
+  }
+
+  private tellFailed(ev: LayoutUpdateEvent): void {
     const reason = ev.convergence.state === 'PassLimitReached' && ev.passes === 0 ? ev.convergence.reasons.join('\n') : '';
     const first = this.firstError();
     let advice: string;
@@ -693,7 +710,6 @@ export class Session implements vscode.Disposable {
       ACTIONS.showLog,
       ACTIONS.recompile,
     ];
-    this.setPhase('live');
     if (!this.model.hasLayout) {
       this.setScreen({ screen: 'error', title: tr('The document produced no pages'), message: advice, detail, actions });
     } else {
@@ -712,12 +728,39 @@ export class Session implements vscode.Disposable {
 
   private liveShown = 0;
 
-  /** Show the errors of the newest live compile where they are in the files. */
+  /** The errors of the newest live compile, placed where they are in the files. */
   private async showLive(items: LiveError[]): Promise<void> {
     const n = ++this.liveShown;
-    if (!items.length) return this.setDiagnostics('live', []);
+    if (!items.length) return this.errors.update('live', []);
     const placed = await Promise.all(items.map((d) => this.placeError(d)));
-    if (n === this.liveShown && !this.disposed) this.setDiagnostics('live', placed);
+    if (n === this.liveShown && !this.disposed) this.errors.update('live', placed);
+  }
+
+  /** The cursor is at `line` of `doc`: the user may be done with the part edited last. */
+  onCursor(doc: vscode.TextDocument, line: number): void {
+    const w = this.writing;
+    if (!w) return;
+    const [from, to] = this.part(w);
+    if (doc !== w.doc || line < from || line > to) this.errors.left();
+  }
+
+  private part(w: { doc: vscode.TextDocument; line: number }): [number, number] {
+    return paragraphAt((i) => w.doc.lineAt(i).text, w.doc.lineCount, w.line);
+  }
+
+  private isAbove(d: RtexDiagnostic): boolean {
+    const w = this.writing;
+    if (!w || w.doc.isClosed || !d.file || !d.line) return false;
+    return path.relative(path.resolve(this.projectRoot, d.file), w.doc.fileName) === '' && d.line - 1 < this.part(w)[0];
+  }
+
+  private onHeld(): void {
+    const n = this.errors.count;
+    const held = this.errors.holding;
+    if (n === this.statusValue.heldErrors && held === this.statusValue.held) return;
+    this.statusValue.heldErrors = n;
+    this.statusValue.held = held;
+    this.emitStatus();
   }
 
   /** A live compile knows the edited unit and a line in it, not the file. */
@@ -995,6 +1038,8 @@ export class Session implements vscode.Disposable {
   private setPending(pending: boolean, emit = true): void {
     clearTimeout(this.pendingTimer);
     this.statusValue.pending = pending;
+    // what the full compile said is now about the text as it is
+    if (!pending) this.errors.flush();
     // a pass that never reports back must not leave "Updating…" on screen forever
     if (pending) this.pendingTimer = setTimeout(() => this.setPending(false), 120000);
     if (emit) this.emitStatus();

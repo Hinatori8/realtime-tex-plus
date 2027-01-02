@@ -147,6 +147,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     }),
     vscode.workspace.onDidCloseTextDocument((d) => sessionsFor(d).forEach((s) => void s.onDidCloseDocument(d))),
     vscode.window.onDidChangeActiveTextEditor((ed) => {
+      if (ed) for (const s of sessions()) s.onCursor(ed.document, ed.selection.active.line);
       if (ed && isTexDocument(ed.document)) {
         lastTexDoc = ed.document.uri;
         void maybeAutoStart(ed.document);
@@ -155,6 +156,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     }),
     vscode.window.onDidChangeTextEditorSelection((e) => {
       if (e.kind === vscode.TextEditorSelectionChangeKind.Command && e.selections.length === 0) return;
+      for (const s of sessions()) s.onCursor(e.textEditor.document, e.selections[0].active.line);
       scheduleSync(e.textEditor);
     }),
     vscode.window.registerWebviewPanelSerializer(VIEW_TYPE, {

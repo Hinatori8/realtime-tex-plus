@@ -228,9 +228,9 @@ export function debugDir(ctx: vscode.ExtensionContext): string | undefined {
   return configured || path.join(ctx.globalStorageUri.fsPath, 'debug');
 }
 
-/** How long typing must pause before an error of a live compile is shown, in milliseconds. */
+/** How long typing must pause before an error in the part being written is shown, in ms. */
 export function errorDelayMs(scope?: vscode.Uri): number {
-  return cfg(scope).get<number>('editor.errorDelay', 500);
+  return cfg(scope).get<number>('editor.errorDelay', 10_000);
 }
 
 /** Set the language of the extension's texts from the setting. */

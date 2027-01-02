@@ -145,7 +145,7 @@ live on top.
 | `realtimeTex.pdf.delay` | `20` | While the preview runs, build the PDF file in the background after this many seconds without typing; `0` turns it off. |
 | `realtimeTex.pdf.interval` | `5` | The same at least every this many minutes when you type without such a pause. |
 | `realtimeTex.pdf.onClose` | `true` | Build the PDF file when the preview ends. |
-| `realtimeTex.editor.errorDelay` | `500` | Milliseconds without typing before an error in the part you are editing is shown; `0` shows it on every keystroke. |
+| `realtimeTex.editor.errorDelay` | `10000` | Errors of the paragraph or formula you are writing are shown once the cursor leaves it, or after this many milliseconds without typing; `0` shows them on every keystroke. |
 | `realtimeTex.autoStart` | `false` | Start the engine when a LaTeX file opens, without waiting for the preview. |
 | `realtimeTex.stopWhenPreviewCloses` | `true` | Stop the engine when the preview closes. |
 | `realtimeTex.preview.zoom` | `fitWidth` | Initial zoom. |

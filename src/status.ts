@@ -17,6 +17,10 @@ export interface SessionStatus {
   /** Why the last edit could not be shown instantly. */
   lastBackgroundReason?: string;
   errorCount: number;
+  /** Errors not shown because the user is still writing there. */
+  heldErrors?: number;
+  /** Errors, or a failed compile, are not shown for that reason. */
+  held?: boolean;
   pagesTotal: number;
   mainName?: string;
 }
@@ -83,7 +87,7 @@ export function describe(s: SessionStatus, previewKey = 'Ctrl+Alt+V'): StatusTex
   }
   // live
   const conv = s.convergence;
-  if (s.compile?.state === 'Failed') {
+  if (s.compile?.state === 'Failed' && !s.held) {
     return { text: tr('Compile failed'), kind: 'error', tooltip: tr('The last full compile produced no pages. Click to see the problems.') };
   }
   if (s.errorCount > 0) {
@@ -92,6 +96,9 @@ export function describe(s: SessionStatus, previewKey = 'Ctrl+Alt+V'): StatusTex
       kind: 'error',
       tooltip: tr('LaTeX reported errors. The preview shows the best output so far. Click to open the Problems panel.'),
     };
+  }
+  if (s.held) {
+    return { text: tr('Writing…'), kind: 'ok', tooltip: tr('The part you are writing is not finished yet, so the preview shows it as it was before. If an error is left, it is shown once the cursor leaves the paragraph or you pause.') };
   }
   if (s.pending || conv?.state === 'Stale' || conv?.state === 'Converging') {
     const rest = 'It updates page breaks, references and anything the live path cannot change instantly.';

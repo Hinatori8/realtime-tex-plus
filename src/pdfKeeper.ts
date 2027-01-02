@@ -130,7 +130,7 @@ export class PdfKeeper implements vscode.Disposable {
           intervalMs: c.get<number>('pdf.interval', 5) * 60_000,
           lastBuild: d.lastBuild,
           lastEdit: d.lastEdit,
-          errors: s.status.errorCount,
+          errors: s.status.errorCount + (s.status.heldErrors ?? 0),
           unsaved,
           busy: d.jobs.busy,
         })
@@ -269,7 +269,7 @@ export class PdfKeeper implements vscode.Disposable {
     const s = this.sessions().find((x) => x.mainFile === main && x.running && !x.preview);
     const c = cfg(vscode.Uri.file(main));
     const delay = c.get<number>('pdf.delay', 20) * 1000;
-    if (!s || delay <= 0 || s.status.errorCount > 0) return false;
+    if (!s || delay <= 0 || s.status.errorCount + (s.status.heldErrors ?? 0) > 0) return false;
     if (why === 'unsaved' && c.get<number>('autoSaveDelay', 3000) <= 0) return false;
     // had it worked, it would be done by now
     return Date.now() - this.doc(main).lastEdit < delay + 60_000;

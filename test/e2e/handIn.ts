@@ -94,9 +94,19 @@ export async function handIn(api: Api, folder: string, step: (s: string) => void
     step('while live: the edit was saved and the PDF made again on its own');
 
     await cfg.update('pdf.delay', 0, vscode.ConfigurationTarget.Global);
-    await change('直した段落', '直した $\\nrm{x}$ 段落');
     const errors = () => vscode.languages.getDiagnostics(doc.uri).filter((d) => d.severity === vscode.DiagnosticSeverity.Error);
+    const put = (at: number) => {
+      const p = doc.positionAt(at);
+      vscode.window.visibleTextEditors.find((e) => e.document === doc)!.selection = new vscode.Selection(p, p);
+    };
+    put(doc.getText().indexOf('直した段落'));
+    await change('直した段落', '直した $\\nrm{x}$ 段落');
+    await waitFor('the error to be found and held back', () => s.status.heldErrors! > 0, 9000);
+    if (errors().length) throw new Error('an error is shown while the formula is being written');
+    const t0 = Date.now();
+    put(0);
     await waitFor('the error', () => errors().length > 0, 60000);
+    step(`while live: an error waits until the cursor leaves the paragraph (${Date.now() - t0} ms)`);
     const marked = doc.getText(errors()[0].range);
     if (marked !== '\\nrm') throw new Error(`the error is shown at "${marked}", line ${errors()[0].range.start.line + 1}`);
     await change('直した $\\nrm{x}$ 段落', '直した段落');

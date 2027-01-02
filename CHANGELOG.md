@@ -5,12 +5,13 @@ original [Realtime TeX](https://github.com/HenryXiaoYang/realtime-tex-vsc-plugin
 
 ## 0.3.4
 
+- **数式などを書いている途中に、エラーを出さないようにしました。** 書きかけの `\frac{` は必ずエラーになるためです。段落からカーソルが離れるか、10秒手が止まると出ます。全体コンパイルのエラーと「コンパイル失敗」の表示も同じです（これまでは待たずに出ていました）。その間、プレビューの状態は「入力中」になります。直したエラーはすぐに消え、書いている段落より前のエラーはすぐに出ます。秒数は `realtimeTex.editor.errorDelay` で変えられます。
 - **提出前チェックが、余白へのはみ出しの場所を示すようになりました。** ファイル名、行番号、はみ出している長さ（mm）が1行ずつ並び、押すとその行に移ります。段落の途中なら、印刷された文字を手がかりに行まで絞ります。絞れないときは段落や数式の範囲を示します。目次や参考文献の中なら、それを出すコマンドの行を示します。
 - **「??」になる参照と、参考文献にない引用の場所が、出ないことがある問題を直しました。** `\thmref{…}` のように自分で作ったコマンドや、`\hyperref[…]` の中で使っていても、場所と名前が出ます。
 - LaTeXのエラーも、場所を示します。
 - 場所を押して移ると、その行がしばらく光ります。
 
-English: Check Before Handing In shows where lines run into the margin, each with its file, line and width; it also finds undefined references and citations used through commands of your own, and the places of LaTeX errors. The lines light up for a moment when you go to them.
+English: errors of the paragraph or formula you are writing, also those of full compiles, wait until the cursor leaves it or you pause for 10 seconds. Check Before Handing In shows where lines run into the margin, each with its file, line and width; it also finds undefined references and citations used through commands of your own, and the places of LaTeX errors. The lines light up for a moment when you go to them.
 
 ## 0.3.3
 
